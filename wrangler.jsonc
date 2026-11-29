@@ -22,4 +22,26 @@
 	"triggers": {
 		"crons": ["* * * * *"],
 	},
+	// Git branch previews use a separate Astro session store.
+	"previews": {
+		"kv_namespaces": [
+			{
+				"binding": "SESSION",
+				"id": "912a0ce07e514c1195fcb22e2033297b"
+			}
+		],
+		"d1_databases": [
+			{
+				"binding": "DB",
+				"database_name": "my-emdash-site",
+				"database_id": "21e085e9-00f1-406f-87d0-1b4670f3e989"
+			}
+		],
+		"r2_buckets": [
+			{
+				"binding": "MEDIA",
+				"bucket_name": "my-emdash-media"
+			}
+		]
+	},
 }

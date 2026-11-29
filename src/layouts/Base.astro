@@ -62,6 +62,11 @@ const fullTitle = titleIncludesSiteName ? title : `${title} — ${siteTitle}`;
 
 const menu = menuResult.data;
 const menuItems = menu?.items ?? [];
+const headerMenuItems = menuItems.map((item) =>
+	item.url === "https://hiragun-clinic.com/clinic-overview/"
+		? { ...item, url: "/pages/clinic-overview" }
+		: item,
+);
 
 // Build public page context for plugin contributions
 // SEO data is passed here and rendered securely by EmDashHead
@@ -162,10 +167,10 @@ const year = new Date().getFullYear();
 					}
 				</a>
 				{
-					menuItems.length > 0 && (
+					headerMenuItems.length > 0 && (
 						<nav class="site-nav" aria-label="Main">
 							<ul>
-								{menuItems.map((item) => (
+								{headerMenuItems.map((item) => (
 									<li>
 										<a
 											href={item.url}
@@ -190,7 +195,7 @@ const year = new Date().getFullYear();
   <summary>☰ メニュー</summary>
   <nav aria-label="スマートフォン用メニュー">
     <ul>
-      {menuItems.map((item) => (
+      {headerMenuItems.map((item) => (
         <li>
           <a
             href={item.url}
