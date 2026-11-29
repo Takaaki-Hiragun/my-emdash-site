@@ -1,0 +1,106 @@
+---
+import Base from "../../layouts/Base.astro";
+import "../../styles/prose.css";
+
+const title = "当院について";
+const description = "ひらぐん皮ふ科・アレルギー科の診療方針、院長からのご挨拶、医師紹介・院内設備・学術活動のご案内です。";
+---
+
+<Base title={title} description={description} robots="noindex, follow">
+  <article class="band clinic-about">
+    <div class="frame">
+      <div class="prose clinic-about__body">
+        <h1>{title}</h1>
+        <p>ひらぐん皮ふ科・アレルギー科は、広島市東区牛田のうしたみらいクリニックモールにあるクリニックです。じんましんやアトピー性皮膚炎をはじめ、さまざまな皮膚の病気やアレルギーの診療を行っています。</p>
+
+        <section aria-labelledby="clinic-policy">
+          <h2 id="clinic-policy">診療方針</h2>
+          <p>皮膚の症状は、少しの変化でも日々の暮らしに影響することがあります。当院では、皮膚科専門医とアレルギー専門医の両方の資格を持つ医師2名が診療を担当します。患者さん一人ひとりに必要な時間をかけ、丁寧な診療を心がけています。</p>
+
+          <h3>当院の理念</h3>
+          <ul>
+            <li>地域の皆様とのつながりを大切にし、親しみのあるクリニックを目指す。</li>
+            <li>笑顔、和の心、向上心を忘れない。</li>
+            <li>患者さんの思いに寄り添い、満足度の高い医療を提供する。</li>
+          </ul>
+        </section>
+
+        <section aria-labelledby="director-greeting">
+          <h2 id="director-greeting">院長からのご挨拶</h2>
+          <div class="clinic-about__greeting">
+            <img
+              src="https://hiragun-clinic.com/wp-content/uploads/2019/06/eb0e878ec05eb6c7d335d56bd47d4d5b-768x1087.jpg"
+              alt="院長と副院長"
+              width="768"
+              height="1087"
+              loading="lazy"
+              decoding="async"
+            />
+            <div>
+              <p>院長の平郡隆明と申します。広島大学病院、中電病院、県立広島病院を経て、2019年4月22日に、うしたみらいクリニックモールで開業いたしました。</p>
+              <p>皮膚の病気にはさまざまな種類があり、病気によって対応も異なります。これまでの診療や研究で得た経験を生かし、地域の皆様のお役に立てるよう努めてまいります。どうぞよろしくお願い申し上げます。</p>
+              <p>院長　平郡 隆明</p>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="doctors">
+          <h2 id="doctors">医師紹介</h2>
+          <p>院長・副院長の経歴や専門資格をご紹介します。</p>
+          <a href="https://hiragun-clinic.com/clinic-overview/doctors/">医師紹介を見る（現行サイト）</a>
+        </section>
+
+        <section aria-labelledby="equipment">
+          <h2 id="equipment">院内設備</h2>
+          <p>院内の様子と設備をご紹介します。</p>
+          <a href="https://hiragun-clinic.com/equipment/">院内設備を見る（現行サイト）</a>
+        </section>
+
+        <section aria-labelledby="academic-activity">
+          <h2 id="academic-activity">学術活動</h2>
+          <p>院長・副院長は、広島大学を中心に、じんましん、アトピー性皮膚炎、食物アレルギーなどの研究や発表を行ってきました。これまでの活動や、執筆・編集に携わった書籍をご紹介します。</p>
+          <a href="https://hiragun-clinic.com/clinic-overview/">関わった書籍を見る（現行サイト）</a>
+        </section>
+      </div>
+    </div>
+  </article>
+</Base>
+
+<style>
+  .clinic-about {
+    padding-block: clamp(3rem, 2rem + 4vw, 5.5rem);
+  }
+
+  .clinic-about__body {
+    max-width: var(--content-width);
+    margin-inline: auto;
+  }
+
+  .clinic-about__body > section {
+    margin-block-start: var(--spacing-8);
+  }
+
+  .clinic-about__greeting {
+    display: grid;
+    gap: var(--spacing-6);
+    align-items: start;
+  }
+
+  .clinic-about__greeting img {
+    display: block;
+    width: 100%;
+    max-width: 14rem;
+    height: auto;
+    margin: 0;
+  }
+
+  .clinic-about__greeting p:first-child {
+    margin-block-start: 0;
+  }
+
+  @media (min-width: 640px) {
+    .clinic-about__greeting {
+      grid-template-columns: minmax(9rem, 1fr) minmax(0, 2fr);
+    }
+  }
+</style>
