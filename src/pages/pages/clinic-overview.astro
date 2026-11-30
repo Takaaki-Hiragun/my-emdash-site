@@ -53,6 +53,10 @@ const description = "ひらぐん皮ふ科・アレルギー科の診療方針�
                 {sections.map((section, index) => {
                   const start = sectionStarts[index];
                   const body = blocks.slice(start + 1, sectionStarts[index + 1]);
+                  const photoIndex = section.id === "director-greeting"
+                    ? body.findIndex((block) => block._type === "image")
+                    : -1;
+                  const greetingPhoto = body[photoIndex];
                   const heading = blocks[start].children
                     .map((span: { text?: string }) => span.text ?? "")
                     .join("");
@@ -61,8 +65,14 @@ const description = "ひらぐん皮ふ科・アレルギー科の診療方針�
                       <h2 id={section.id}>{heading}</h2>
                       {section.id === "director-greeting" ? (
                         <div class="clinic-about__greeting">
-                          <img {...portrait} />
-                          <div><PortableText value={body} /></div>
+                          {greetingPhoto ? (
+                            <div class="clinic-about__portrait">
+                              <PortableText value={[greetingPhoto]} />
+                            </div>
+                          ) : <img {...portrait} />}
+                          <div>
+                            <PortableText value={body.filter((_, index) => index !== photoIndex)} />
+                          </div>
                         </div>
                       ) : <PortableText value={body} />}
                       {section.href && <a href={section.href}>{section.link}</a>}
@@ -150,7 +160,17 @@ const description = "ひらぐん皮ふ科・アレルギー科の診療方針�
     align-items: start;
   }
 
-  .clinic-about__greeting img {
+  .clinic-about__portrait {
+    width: 100%;
+    max-width: 14rem;
+  }
+
+  .clinic-about__portrait :global(figure) {
+    margin: 0;
+  }
+
+  .clinic-about__greeting > img,
+  .clinic-about__portrait :global(img) {
     display: block;
     width: 100%;
     max-width: 14rem;
