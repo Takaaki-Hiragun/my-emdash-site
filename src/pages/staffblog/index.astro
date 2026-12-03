@@ -1,24 +1,40 @@
 ---
-import { getEmDashCollection, getTermsForEntries } from "emdash";
 import { Image } from "emdash/ui";
 import Pagination from "../../components/Pagination.astro";
 import Base from "../../layouts/Base.astro";
 
-const cursor = Astro.url.searchParams.get("cursor") || undefined;
-const { entries: posts, cacheHint, nextCursor } = await getEmDashCollection("posts", {
-	status: "published",
-	orderBy: { published_at: "desc" },
-	limit: 10,
-	cursor,
-});
+// Visual-check fixtures for this preview branch. No CMS entries are written.
+const cursor = undefined;
+const nextCursor = undefined;
+const posts = [
+	{
+		id: "sample-with-image",
+		data: {
+			id: "sample-with-image",
+			title: "画像ありの確認用記事：クリニックからのお知らせ",
+			featured_image: {"alt":"花々が描かれたクリニックのメイン画像","height":572,"src":"/_emdash/api/media/file/01M7SXPDDFZXPSYMCKV3AQA264.01M7SXPEQAA7RDGQDZXHH8VQ6K.png","width":1405},
+			publishedAt: new Date("2026-12-02T15:15:00Z"),
+			excerpt: "アイキャッチと記事情報の間隔を確認するサンプルです。スマートフォンでは、長いタイトルや抜粋が画面の幅に合わせて折り返されます。",
+		},
+		edit: {},
+	},
+	{
+		id: "sample-without-image",
+		data: {
+			id: "sample-without-image",
+			title: "画像なしの確認用記事",
+			featured_image: null,
+			publishedAt: new Date("2026-12-02T00:00:00Z"),
+			excerpt: "アイキャッチを設定していない記事のサンプルです。タイトル、公開日、カテゴリー、抜粋が行の左端から並びます。",
+		},
+		edit: {},
+	},
+];
 
-if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
-
-const categoriesByPost = await getTermsForEntries(
-	"posts",
-	posts.map((post) => post.data.id),
-	"category",
-);
+const categoriesByPost = new Map([
+	["sample-with-image", [{ slug: "notices", label: "お知らせ" }, { slug: "clinic", label: "クリニック" }]],
+	["sample-without-image", [{ slug: "clinic", label: "クリニック" }]],
+]);
 const dateFormat = new Intl.DateTimeFormat("ja-JP", {
 	timeZone: "Asia/Tokyo",
 	year: "numeric",
