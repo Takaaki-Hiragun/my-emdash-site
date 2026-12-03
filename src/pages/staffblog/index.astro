@@ -1,0 +1,173 @@
+---
+import { getEmDashCollection, getTermsForEntries } from "emdash";
+import { Image } from "emdash/ui";
+import Pagination from "../../components/Pagination.astro";
+import Base from "../../layouts/Base.astro";
+
+const cursor = Astro.url.searchParams.get("cursor") || undefined;
+const { entries: posts, cacheHint, nextCursor } = await getEmDashCollection("posts", {
+	status: "published",
+	orderBy: { published_at: "desc" },
+	limit: 10,
+	cursor,
+});
+
+if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
+
+const categoriesByPost = await getTermsForEntries(
+	"posts",
+	posts.map((post) => post.data.id),
+	"category",
+);
+const dateFormat = new Intl.DateTimeFormat("ja-JP", {
+	timeZone: "Asia/Tokyo",
+	year: "numeric",
+	month: "2-digit",
+	day: "2-digit",
+});
+---
+
+<Base title="ブログ" description="ひらぐん皮ふ科・アレルギー科のブログ">
+	<header class="band intro">
+		<div class="frame">
+			<h1 class="intro__title" id="blog-title">ブログ</h1>
+		</div>
+	</header>
+
+	<section class="band section" aria-labelledby="blog-title">
+		<div class="frame">
+			<div class="archive">
+				{posts.length > 0 ? (
+					<ul class="archive__list" role="list">
+						{posts.map((post) => {
+							const { title, featured_image, publishedAt, excerpt } = post.data;
+							const categories = categoriesByPost.get(post.data.id) ?? [];
+
+							return (
+								<li>
+									<article class:list={["entry", { "entry--with-image": featured_image }]}>
+										{featured_image && (
+											<div class="entry__image" {...post.edit.featured_image}>
+												<Image image={featured_image} sizes="(max-width: 575px) 100vw, 224px" />
+											</div>
+										)}
+										<div class="entry__body">
+											<h2 class="entry__title" {...post.edit.title}>
+												<a href={`/posts/${post.id}`}>{title || "無題"}</a>
+											</h2>
+											{(publishedAt || categories.length > 0) && (
+												<div class="entry__meta">
+													{publishedAt && (
+														<time datetime={publishedAt.toISOString()}>
+															{dateFormat.format(publishedAt).replaceAll("/", ".")}
+														</time>
+													)}
+													{categories.length > 0 && (
+														<ul class="entry__categories" aria-label="カテゴリー" role="list">
+															{categories.map((category) => (
+																<li><a href={`/category/${category.slug}`}>{category.label}</a></li>
+															))}
+														</ul>
+													)}
+												</div>
+											)}
+											{excerpt && <p class="entry__excerpt" {...post.edit.excerpt}>{excerpt}</p>}
+										</div>
+									</article>
+								</li>
+							);
+						})}
+					</ul>
+				) : (
+					<p>{cursor ? "これ以上の記事はありません。" : "公開済みの記事はまだありません。"}</p>
+				)}
+				<Pagination basePath="/staffblog/" cursor={cursor} nextCursor={nextCursor} />
+			</div>
+		</div>
+	</section>
+</Base>
+
+<style>
+	.archive {
+		max-width: 56rem;
+		margin-inline: auto;
+	}
+
+	.archive__list,
+	.entry__categories {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+
+	.archive__list > li + li {
+		border-block-start: 1px solid var(--color-border);
+		margin-block-start: 1.75rem;
+		padding-block-start: 1.75rem;
+	}
+
+	.entry {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: clamp(1rem, 3vw, 2rem);
+		align-items: start;
+		overflow-wrap: anywhere;
+	}
+
+	.entry--with-image {
+		grid-template-columns: minmax(0, 25%) minmax(0, 1fr);
+	}
+
+	.entry__image {
+		aspect-ratio: 4 / 3;
+		overflow: hidden;
+	}
+
+	.entry__image :global(img) {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+
+	.entry__body {
+		display: grid;
+		gap: 0.5rem;
+	}
+
+	.entry__title {
+		font-size: clamp(1.125rem, 1rem + 0.5vw, 1.5rem);
+		line-height: 1.4;
+	}
+
+	.entry__title a,
+	.entry__categories a {
+		color: var(--color-brand);
+		text-decoration: underline;
+		text-underline-offset: 0.15em;
+	}
+
+	.entry__meta,
+	.entry__categories {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem 0.75rem;
+	}
+
+	.entry__meta {
+		color: var(--color-text-secondary);
+		font-size: var(--font-size-sm);
+		align-items: baseline;
+	}
+
+	.entry__excerpt {
+		margin: 0;
+		color: var(--color-text-secondary);
+	}
+
+	@media (max-width: 575px) {
+		.entry--with-image {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+</style>
