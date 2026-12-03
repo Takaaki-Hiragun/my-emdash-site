@@ -1,0 +1,208 @@
+---
+import Base from "../../layouts/Base.astro";
+
+// Keep the published WordPress paths until the individual disease pages migrate.
+const clinic = "https://hiragun-clinic.com";
+const groups = [
+  { id: "eczema", label: "湿疹・皮膚炎", diseases: [
+    ["アトピー性皮膚炎","/skin-diseases/urticaria-eczema/atopic-dermatitis/","あとぴーせいひふえん",""],
+    ["接触皮膚炎","/skin-diseases/urticaria-eczema/contact-dermatitis/","せっしょくひふえん","かぶれ"],
+    ["皮脂欠乏性湿疹","/skin-diseases/urticaria-eczema/asteatotic-dermatitis/","ひしけつぼうせいしっしん",""],
+    ["脂漏性皮膚炎","/skin-diseases/urticaria-eczema/seborrheic-dermatitis/","しろうせいひふえん",""],
+  ] },
+  { id: "urticaria", label: "じんましん・痒疹・皮膚瘙痒症", diseases: [
+    ["じんましん","/skin-diseases/urticaria-eczema/urticaria/","じんましん","蕁麻疹"],
+    ["痒疹","/skin-diseases/urticaria-eczema/prurigo/","ようしん",""],
+  ] },
+  { id: "drug-eruption", label: "薬疹", diseases: [
+    ["薬疹","/skin-diseases/drug-induced-mechanical-chemical-injury/drug-eruption/","やくしん",""],
+  ] },
+  { id: "physical-injury", label: "物理化学的皮膚障害・光線性皮膚疾患", diseases: [
+    ["熱傷（やけど）","/skin-diseases/drug-induced-mechanical-chemical-injury/burn/","ねっしょう","やけど"],
+  ] },
+  { id: "blistering", label: "水疱症・膿疱症", diseases: [
+    ["天疱瘡","/skin-diseases/keratosis-bullosis-pustulosis/pemphigus-vulgaris/","てんぽうそう",""],
+    ["水疱性類天疱瘡","/skin-diseases/keratosis-bullosis-pustulosis/bullous-pemphigoid/","すいほうせいるいてんぽうそう",""],
+    ["掌蹠膿疱症","/skin-diseases/keratosis-bullosis-pustulosis/ppp/","しょうせきのうほうしょう",""],
+  ] },
+  { id: "keratosis", label: "角化症", diseases: [
+    ["乾癬","/skin-diseases/keratosis-bullosis-pustulosis/psoriasis/","かんせん",""],
+    ["類乾癬","/skin-diseases/keratosis-bullosis-pustulosis/parapsoriasis/","るいかんせん",""],
+    ["扁平苔癬","/skin-diseases/keratosis-bullosis-pustulosis/lichen-planus/","へんぺいたいせん",""],
+    ["毛孔性角化症（毛孔性苔癬）","/skin-diseases/keratosis-bullosis-pustulosis/keratosis-pilaris/","もうこうせいかくかしょう","もうこうせいたいせん"],
+    ["鶏眼・胼胝","/skin-diseases/keratosis-bullosis-pustulosis/corn-tylosis/","けいがん べんち","うおのめ たこ 鶏眼・胼胝"],
+  ] },
+  { id: "appendages", label: "付属器疾患", diseases: [
+    ["円形脱毛症","/skin-diseases/appendage-diseases/alopecia-areata/","えんけいだつもうしょう",""],
+    ["多汗症","/skin-diseases/appendage-diseases/hyperhidrosis/","たかんしょう",""],
+    ["汗疹（あせも）","/skin-diseases/appendage-diseases/miliaria/","かんしん","あせも"],
+    ["ざ瘡","/skin-diseases/appendage-diseases/acne/","ざそう","ニキビ 尋常性ざ瘡"],
+    ["酒さ","/skin-diseases/appendage-diseases/rosacea/","しゅさ",""],
+    ["口囲皮膚炎","/skin-diseases/appendage-diseases/perioral-dermatitis/","こういひふえん",""],
+    ["陥入爪","/skin-diseases/appendage-diseases/ingrown-nails/","かんにゅうそう","かんにゅうづめ"],
+    ["男性型脱毛症","/uninsured/aga/","だんせいがただつもうしょう","AGA エージーエー"],
+  ] },
+  { id: "benign-tumors", label: "皮膚の良性腫瘍", diseases: [
+    ["脂漏性角化症","/skin-diseases/nevus-tumors/seborrheic-keratosis/","しろうせいかくかしょう",""],
+    ["粉瘤","/skin-diseases/nevus-tumors/epidermoid-cyst/","ふんりゅう","アテローム"],
+  ] },
+  { id: "viral", label: "ウイルス感染症", diseases: [
+    ["尋常性疣贅","/skin-diseases/infectious-diseases/verruca-vulgaris/","じんじょうせいゆうぜい","いぼ"],
+    ["伝染性軟属腫","/skin-diseases/infectious-diseases/molluscum/","でんせんせいなんぞくしゅ","水いぼ みずいぼ"],
+    ["単純ヘルペス","/skin-diseases/infectious-diseases/herpes-simplex/","たんじゅんへるぺす",""],
+    ["水痘","/skin-diseases/infectious-diseases/varicella/","すいとう","水ぼうそう みずぼうそう"],
+    ["帯状疱疹","/skin-diseases/infectious-diseases/varicella-zoster/","たいじょうほうしん",""],
+  ] },
+  { id: "bacterial", label: "細菌感染症", diseases: [
+    ["伝染性膿痂疹","/skin-diseases/infectious-diseases/impetigo/","でんせんせいのうかしん","とびひ"],
+  ] },
+  { id: "fungal", label: "真菌症", diseases: [
+    ["白癬","/skin-diseases/infectious-diseases/tinea/","はくせん","水虫 みずむし"],
+    ["癜風","/skin-diseases/infectious-diseases/tinea-versicolor/","でんぷう",""],
+    ["マラセチア毛包炎","/skin-diseases/infectious-diseases/malassezia-folliculitis/","まらせちあもうほうえん",""],
+  ] },
+  { id: "bites", label: "節足動物などによる皮膚疾患・動物咬傷", diseases: [
+    ["疥癬","/skin-diseases/infectious-diseases/scabies/","かいせん",""],
+    ["マダニ刺症","/skin-diseases/infectious-diseases/tick-bites/","まだにししょう","マダニ刺咬症"],
+    ["動物咬傷","/skin-diseases/infectious-diseases/animal-bites/","どうぶつこうしょう",""],
+  ] },
+];
+
+const kanaRows = ["あ", "か", "さ", "た", "な", "は", "ま", "や", "ら", "わ"];
+---
+
+<Base title="皮膚の病気" description="ひらぐん皮ふ科・アレルギー科の皮膚疾患一覧。分類や病名から探せます。" robots="noindex, follow">
+  <div class="band disease-index">
+    <div class="frame">
+      <div class="directory" data-disease-index>
+        <h1>皮膚の病気</h1>
+        <div class="filters" data-filters hidden>
+          <div>
+            <label for="disease-search">病名検索</label>
+            <input id="disease-search" type="search" placeholder="例：じんましん、水虫" />
+          </div>
+          <div>
+            <label for="disease-kana">50音索引</label>
+            <select id="disease-kana">
+              <option value="">すべて</option>
+              {kanaRows.map((row) => <option value={row}>{row}行</option>)}
+            </select>
+          </div>
+          <p class="search-feedback" data-feedback role="status"></p>
+        </div>
+
+        <nav class="category-nav" aria-labelledby="disease-categories" data-category-nav>
+          <h2 id="disease-categories">分類から探す</h2>
+          <ul role="list">
+            {groups.map(({ id, label }) => (
+              <li data-category={id}><a href={'#' + id}>{label}</a></li>
+            ))}
+          </ul>
+        </nav>
+
+        {groups.map(({ id, label, diseases }) => (
+          <section id={id} class="disease-group" aria-labelledby={id + '-heading'} data-disease-group>
+            <h2 id={id + '-heading'}>{label}</h2>
+            <ul class="disease-links" role="list">
+              {diseases.map(([name, path, reading, aliases]) => (
+                <li data-disease data-reading={reading} data-search={[name, reading, aliases].join(' ')}>
+                  <a href={clinic + path}>{name}</a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </div>
+  </div>
+</Base>
+
+<script>
+  const directory = document.querySelector('[data-disease-index]');
+  const search = document.querySelector<HTMLInputElement>('#disease-search');
+  const kana = document.querySelector<HTMLSelectElement>('#disease-kana');
+  const filters = document.querySelector<HTMLElement>('[data-filters]');
+  const feedback = document.querySelector<HTMLElement>('[data-feedback]');
+  const nav = document.querySelector<HTMLElement>('[data-category-nav]');
+
+  if (directory && search && kana && filters && feedback && nav) {
+    const rows = ['あいうえお', 'かきくけこがぎぐげご', 'さしすせそざじずぜぞ', 'たちつてとだぢづでど', 'なにぬねの', 'はひふへほばびぶべぼぱぴぷぺぽ', 'まみむめも', 'やゆよ', 'らりるれろ', 'わをん'];
+    const normalize = (value: string) => value.normalize('NFKC').toLowerCase()
+      .replace(/[ァ-ヶ]/g, (letter) => String.fromCharCode(letter.charCodeAt(0) - 0x60));
+    const groups = Array.from(directory.querySelectorAll<HTMLElement>('[data-disease-group]')).map((section) => ({
+      section,
+      category: nav.querySelector<HTMLElement>('[data-category="' + section.id + '"]'),
+      diseases: Array.from(section.querySelectorAll<HTMLElement>('[data-disease]')).map((element) => ({
+        element,
+        searchText: normalize(element.dataset.search ?? ''),
+        initials: (element.dataset.reading ?? '').split(' ').map((reading) => reading.charAt(0)),
+      })),
+    }));
+
+    const filterDiseases = () => {
+      const terms = normalize(search.value).trim().split(/\s+/).filter(Boolean);
+      const selectedRow = rows.find((row) => row.startsWith(kana.value));
+      const hasFilters = terms.length > 0 || kana.value !== '';
+      let count = 0;
+
+      for (const { section, category, diseases } of groups) {
+        for (const { element, searchText, initials } of diseases) {
+          const matchesKana = !kana.value || initials.some((letter) => selectedRow?.includes(letter));
+          element.hidden = !matchesKana || !terms.every((term) => searchText.includes(term));
+          if (!element.hidden) count++;
+        }
+        section.hidden = diseases.every(({ element }) => element.hidden);
+        if (category) category.hidden = section.hidden;
+      }
+
+      nav.hidden = count === 0;
+      feedback.textContent = !hasFilters ? '' : count ? count + '件の病名が見つかりました。' : '該当する病名が見つかりませんでした。';
+    };
+
+    search.addEventListener('input', filterDiseases);
+    kana.addEventListener('change', filterDiseases);
+    filterDiseases();
+    filters.hidden = false;
+  }
+</script>
+
+<style>
+  .disease-index { padding-block: clamp(2rem, 5vw, 4rem); }
+  .directory { max-width: 56rem; margin-inline: auto; }
+  .directory [hidden] { display: none; }
+  .directory h1 { margin: 0 0 1.5rem; }
+  .directory h2 { margin: 0 0 .75rem; font-size: clamp(1.125rem, 3vw, 1.375rem); }
+  .directory ul { margin: 0; padding: 0; list-style: none; }
+  .filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(8rem, 11rem);
+    gap: .75rem 1rem;
+    padding: 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+  }
+  .filters label { display: block; margin-bottom: .35rem; font-weight: 600; }
+  .filters input, .filters select {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: .5rem .75rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 1rem;
+  }
+  .search-feedback { grid-column: 1 / -1; margin: 0; }
+  .search-feedback:empty { position: absolute; }
+  .category-nav { margin-block: 1.75rem 2rem; }
+  .category-nav ul, .disease-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem .75rem; }
+  .directory a { color: var(--color-brand); text-decoration: underline; text-underline-offset: .2em; }
+  .category-nav a, .disease-links a { display: flex; align-items: center; min-height: 2.75rem; overflow-wrap: anywhere; }
+  .disease-group { border-top: 1px solid var(--color-border); padding-block: 1.25rem; scroll-margin-top: 7rem; }
+  .category-nav a { padding-inline: .6rem; border-radius: var(--radius-sm); background: var(--color-surface); }
+  @media (max-width: 36rem) {
+    .filters, .category-nav ul, .disease-links { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
