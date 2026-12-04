@@ -547,21 +547,18 @@ const year = new Date().getFullYear();
 					padding: 0;
 				}
 
-				/*
-				 * Design tokens live in src/styles/tokens.css. Colors are
-				 * defined with light-dark(); these rules pin the scheme when
-				 * the footer switcher sets an explicit choice. With no class,
-				 * color-scheme: light dark follows the OS preference. The
-				 * @supports guard keeps the toggle from forcing dark UA form
-				 * controls on browsers stuck on the plain-light fallback.
-				 */
-				@supports (color: light-dark(#000, #fff)) {
-					:root.light {
-						color-scheme: light;
-					}
+				/* Keep explicit choices visible to the light-dark() compiler. */
+				:root.light {
+					color-scheme: light;
+				}
 
+				:root.dark {
+					color-scheme: dark;
+				}
+
+				@supports not (color: light-dark(#000, #fff)) {
 					:root.dark {
-						color-scheme: dark;
+						color-scheme: light;
 					}
 				}
 
