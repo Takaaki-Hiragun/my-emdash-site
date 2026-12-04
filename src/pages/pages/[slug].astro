@@ -69,15 +69,46 @@ const seo = getSeoMeta(page, {
 		max-width: 22ch;
 	}
 
+
+	.page--single-column .page__layout {
+		--content-width: 850px;
+		grid-template-columns: minmax(0, var(--content-width));
+		justify-content: center;
+		row-gap: clamp(1.5rem, 1rem + 1vw, 2rem);
+	}
+
+	.page--single-column .page__title {
+		font-size: clamp(2rem, 1.35rem + 2.5vw, 3rem);
+	}
+
+	.page--single-column .page__body > :global(h2:not(:first-child)) {
+		margin-block-start: clamp(2rem, 1.5rem + 1vw, 2.75rem);
+	}
+
+	.page--single-column .page__body > :global(h3) {
+		margin-block-start: var(--spacing-6);
+	}
+
+	.page--single-column .page__body > :global(h2 + h3),
+	.page--single-column .page__body > :global(p + p) {
+		margin-block-start: var(--spacing-4);
+	}
+
+	.page--single-column .page__body > :global(:is(h2, h3) + p) {
+		margin-block-start: var(--spacing-3);
+	}
+
+	.page--single-column .page__body > :global(.emdash-image--align-left) {
+		float: none;
+		max-width: min(100%, 28rem);
+		margin-block: var(--spacing-4) 0;
+		margin-inline: 0 auto;
+	}
+
 	@media (min-width: 960px) {
-		.page__layout {
+		.page:not(.page--single-column) .page__layout {
 			grid-template-columns: minmax(14rem, 1fr) minmax(0, var(--content-width));
 			column-gap: clamp(2rem, 1rem + 4vw, 6rem);
-		}
-
-		.page--single-column .page__layout {
-			grid-template-columns: minmax(0, var(--content-width));
-			justify-content: center;
 		}
 
 		.page:not(.page--single-column) .page__header {
