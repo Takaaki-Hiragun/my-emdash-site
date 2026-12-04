@@ -66,11 +66,15 @@ const menuItems = (menu?.items ?? []).map((item) =>
 		? { ...item, url: "/pages/skin-diseases" }
 		: item,
 );
-const headerMenuItems = menuItems.map((item) =>
-	item.url === "https://hiragun-clinic.com/clinic-overview/"
-		? { ...item, url: "/pages/clinic-overview" }
-		: item,
-);
+const headerMenuItems = menuItems.map((item) => {
+	if (item.url === "https://hiragun-clinic.com/clinic-overview/") {
+		return { ...item, url: "/pages/clinic-overview" };
+	}
+	if (item.url === "https://hiragun-clinic.com/staffblog/") {
+		return { ...item, url: "/staffblog/" };
+	}
+	return item;
+});
 
 // Build public page context for plugin contributions
 // SEO data is passed here and rendered securely by EmDashHead
