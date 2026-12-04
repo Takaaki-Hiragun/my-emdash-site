@@ -39,7 +39,7 @@ const seo = getSeoMeta(page, {
 	robots={seo.robots}
 	content={{ collection: "pages", id: page.data.id, slug }}
 >
-	<article class:list={["band page", { "page--single-column": slug === "insurance" }]}>
+	<article class:list={["band page", { "page--single-column": slug === "insurance" || slug === "uninsured" }]}>
 		<div class="frame page__layout">
 			<header class="page__header">
 				<h1 class="page__title" {...page.edit.title}>{page.data.title}</h1>
