@@ -39,7 +39,7 @@ const seo = getSeoMeta(page, {
 	robots={seo.robots}
 	content={{ collection: "pages", id: page.data.id, slug }}
 >
-	<article class="band page">
+	<article class:list={["band page", { "page--single-column": slug === "insurance" }]}>
 		<div class="frame page__layout">
 			<header class="page__header">
 				<h1 class="page__title" {...page.edit.title}>{page.data.title}</h1>
@@ -75,7 +75,12 @@ const seo = getSeoMeta(page, {
 			column-gap: clamp(2rem, 1rem + 4vw, 6rem);
 		}
 
-		.page__header {
+		.page--single-column .page__layout {
+			grid-template-columns: minmax(0, var(--content-width));
+			justify-content: center;
+		}
+
+		.page:not(.page--single-column) .page__header {
 			position: sticky;
 			top: calc(var(--nav-height) + var(--spacing-8));
 			align-self: start;
