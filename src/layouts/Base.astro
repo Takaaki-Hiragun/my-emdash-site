@@ -288,6 +288,25 @@ const year = new Date().getFullYear();
 			</div>
 		</header>
 		<script is:inline>
+			(() => {
+				const results = document.querySelector(".site-search-results");
+				if (!results) return;
+
+				// EmDash renders these suggestions after the search request finishes.
+				function useCanonicalAccessLink() {
+					results.querySelectorAll('a[href="/pages/access"]').forEach((link) => {
+						link.setAttribute("href", "/access/");
+					});
+				}
+
+				useCanonicalAccessLink();
+				new MutationObserver(useCanonicalAccessLink).observe(results, {
+					childList: true,
+					subtree: true,
+				});
+			})();
+		</script>
+		<script is:inline>
 			// Inline, so the height is set before the browser scrolls to a URL fragment
 			(function () {
 				var header = document.querySelector(".site-header");
