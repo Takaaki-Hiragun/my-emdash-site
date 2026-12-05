@@ -16,6 +16,7 @@ if (!slug) {
 	return Astro.rewrite("/404");
 }
 
+const isAccessPage = slug === "access";
 const isPatientGuide = slug === "for-patients";
 const { entry: page, cacheHint } = await getEmDashEntry("pages", slug);
 
@@ -51,7 +52,7 @@ const { siteTitle } = resolveBlogSiteIdentity(await getSiteSettings());
 const seo = getSeoMeta(page, {
 	siteTitle,
 	siteUrl: Astro.url.origin,
-	path: Astro.url.pathname.replace(/\/$/, ""),
+	path: isAccessPage ? "/access/" : Astro.url.pathname.replace(/\/$/, ""),
 });
 ---
 
@@ -67,7 +68,8 @@ const seo = getSeoMeta(page, {
 		class:list={[
 			"band page",
 			{
-				"page--single-column": slug === "insurance" || slug === "uninsured" || isPatientGuide,
+				"page--single-column":
+					slug === "insurance" || slug === "uninsured" || isPatientGuide || isAccessPage,
 				"page--compact-images": slug === "uninsured" || isPatientGuide,
 			},
 		]}
