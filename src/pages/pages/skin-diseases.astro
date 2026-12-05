@@ -1,11 +1,12 @@
 ---
 import Base from "../../layouts/Base.astro";
 
-// Keep the published WordPress paths until the individual disease pages migrate.
+// Keep each published path and use the WordPress host for pages still to migrate.
 const clinic = "https://hiragun-clinic.com";
+const atopicDermatitisPath = "/skin-diseases/urticaria-eczema/atopic-dermatitis/";
 const groups = [
   { id: "eczema", label: "湿疹・皮膚炎", diseases: [
-    ["アトピー性皮膚炎","/skin-diseases/urticaria-eczema/atopic-dermatitis/","あとぴーせいひふえん",""],
+    ["アトピー性皮膚炎",atopicDermatitisPath,"あとぴーせいひふえん",""],
     ["接触皮膚炎","/skin-diseases/urticaria-eczema/contact-dermatitis/","せっしょくひふえん","かぶれ"],
     ["皮脂欠乏性湿疹","/skin-diseases/urticaria-eczema/asteatotic-dermatitis/","ひしけつぼうせいしっしん",""],
     ["脂漏性皮膚炎","/skin-diseases/urticaria-eczema/seborrheic-dermatitis/","しろうせいひふえん",""],
@@ -106,7 +107,7 @@ const kanaRows = ["あ", "か", "さ", "た", "な", "は", "ま", "や", "ら",
             <ul class="disease-links" role="list">
               {diseases.map(([name, path, reading, aliases]) => (
                 <li data-disease data-reading={reading} data-search={[name, reading, aliases].join(' ')}>
-                  <a href={clinic + path}>{name}</a>
+                  <a href={path === atopicDermatitisPath ? path : clinic + path}>{name}</a>
                 </li>
               ))}
             </ul>
