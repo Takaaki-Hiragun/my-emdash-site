@@ -16,6 +16,7 @@ if (!slug) {
 	return Astro.rewrite("/404");
 }
 
+const isPatientGuide = slug === "for-patients";
 const { entry: page, cacheHint } = await getEmDashEntry("pages", slug);
 
 if (!page) {
@@ -43,8 +44,8 @@ const seo = getSeoMeta(page, {
 		class:list={[
 			"band page",
 			{
-				"page--single-column": slug === "insurance" || slug === "uninsured",
-				"page--uninsured": slug === "uninsured",
+				"page--single-column": slug === "insurance" || slug === "uninsured" || isPatientGuide,
+				"page--compact-images": slug === "uninsured" || isPatientGuide,
 			},
 		]}
 	>
@@ -113,7 +114,7 @@ const seo = getSeoMeta(page, {
 		margin-inline: 0 auto;
 	}
 
-	.page--uninsured .page__body > :global(.emdash-image) {
+	.page--compact-images .page__body > :global(.emdash-image) {
 		float: none;
 		max-width: min(100%, 18rem);
 		margin-block: var(--spacing-4) 0;
