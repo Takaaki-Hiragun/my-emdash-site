@@ -28,7 +28,10 @@ const rows = results.map((result) => {
 		result.snippet?.replaceAll("<mark>", "").replaceAll("</mark>", "") ===
 		escapeHtml(title);
 	return {
-		path: result.url ?? `/${result.collection}/${result.slug ?? result.id}`,
+		path:
+			result.collection === "pages" && result.slug === "access"
+				? "/access/"
+				: (result.url ?? `/${result.collection}/${result.slug ?? result.id}`),
 		title,
 		titleHtml: snippetIsTitle ? result.snippet : undefined,
 		snippet: snippetIsTitle ? undefined : result.snippet,
