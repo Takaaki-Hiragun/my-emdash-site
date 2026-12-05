@@ -39,7 +39,15 @@ const seo = getSeoMeta(page, {
 	robots={seo.robots}
 	content={{ collection: "pages", id: page.data.id, slug }}
 >
-	<article class:list={["band page", { "page--single-column": slug === "insurance" || slug === "uninsured" }]}>
+	<article
+		class:list={[
+			"band page",
+			{
+				"page--single-column": slug === "insurance" || slug === "uninsured",
+				"page--uninsured": slug === "uninsured",
+			},
+		]}
+	>
 		<div class="frame page__layout">
 			<header class="page__header">
 				<h1 class="page__title" {...page.edit.title}>{page.data.title}</h1>
@@ -101,6 +109,13 @@ const seo = getSeoMeta(page, {
 	.page--single-column .page__body > :global(.emdash-image--align-left) {
 		float: none;
 		max-width: min(100%, 28rem);
+		margin-block: var(--spacing-4) 0;
+		margin-inline: 0 auto;
+	}
+
+	.page--uninsured .page__body > :global(.emdash-image) {
+		float: none;
+		max-width: min(100%, 18rem);
 		margin-block: var(--spacing-4) 0;
 		margin-inline: 0 auto;
 	}
