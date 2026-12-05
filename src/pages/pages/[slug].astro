@@ -16,11 +16,35 @@ if (!slug) {
 	return Astro.rewrite("/404");
 }
 
+const isPatientGuide = slug === "for-patients";
 const { entry: page, cacheHint } = await getEmDashEntry("pages", slug);
 
 if (!page) {
 	return Astro.rewrite("/404");
 }
+
+const content = page.data.content ?? [];
+const bookingLabel = "Web予約はこちら";
+const nextSectionIndex = isPatientGuide
+	? content.findIndex((block, index) => index > 0 && block._type === "block" && block.style === "h2")
+	: -1;
+const introEnd = nextSectionIndex === -1 ? content.length : nextSectionIndex;
+
+// Use the existing EmDash link so both booking links can be updated together.
+const bookingHref = isPatientGuide
+	? content.flatMap((block) => {
+		if (block._type !== "block" || !Array.isArray(block.children) || !Array.isArray(block.markDefs)) {
+			return [];
+		}
+		const linkText = block.children.find((child) => child.text === bookingLabel);
+		return block.markDefs.filter((mark) =>
+			mark._type === "link" &&
+			Array.isArray(linkText?.marks) &&
+			linkText.marks.includes(mark._key) &&
+			typeof mark.href === "string" && /^https:\/\//i.test(mark.href),
+		);
+	})[0]?.href ?? "https://hiragun-clinic.mdja.jp"
+	: undefined;
 
 if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
 const { siteTitle } = resolveBlogSiteIdentity(await getSiteSettings());
@@ -43,8 +67,8 @@ const seo = getSeoMeta(page, {
 		class:list={[
 			"band page",
 			{
-				"page--single-column": slug === "insurance" || slug === "uninsured",
-				"page--uninsured": slug === "uninsured",
+				"page--single-column": slug === "insurance" || slug === "uninsured" || isPatientGuide,
+				"page--compact-images": slug === "uninsured" || isPatientGuide,
 			},
 		]}
 	>
@@ -54,7 +78,15 @@ const seo = getSeoMeta(page, {
 			</header>
 
 			<div class="prose page__body" {...page.edit.content}>
-				<PortableText value={page.data.content} />
+				{bookingHref ? (
+					<>
+						<PortableText value={content.slice(0, introEnd)} />
+						<a class="btn page__booking-link" href={bookingHref} rel="noreferrer">{bookingLabel}</a>
+						<PortableText value={content.slice(introEnd)} />
+					</>
+				) : (
+					<PortableText value={page.data.content} />
+				)}
 			</div>
 		</div>
 	</article>
@@ -113,11 +145,29 @@ const seo = getSeoMeta(page, {
 		margin-inline: 0 auto;
 	}
 
-	.page--uninsured .page__body > :global(.emdash-image) {
+	.page--compact-images .page__body > :global(.emdash-image) {
 		float: none;
 		max-width: min(100%, 18rem);
 		margin-block: var(--spacing-4) 0;
 		margin-inline: 0 auto;
+	}
+
+	.page__booking-link {
+		box-sizing: border-box;
+		inline-size: min(100%, 16rem);
+		min-block-size: 48px;
+		color: var(--color-on-brand);
+		font-size: var(--font-size-base);
+		font-weight: 600;
+		line-height: 1.45;
+		text-align: center;
+		text-decoration: none;
+		white-space: normal;
+	}
+
+	.page__booking-link:focus-visible {
+		outline: 2px solid var(--color-brand);
+		outline-offset: 3px;
 	}
 
 	@media (min-width: 960px) {
