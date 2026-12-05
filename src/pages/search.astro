@@ -6,12 +6,9 @@ import Base from "../layouts/Base.astro";
 
 const query = Astro.url.searchParams.get("q")?.trim() || "";
 
-// Use the FTS-backed search() API instead of loading every post and
-// filtering in JS. FTS scales as the post count grows, returns ranked
-// results, and handles tokenization/stemming. Templates that grep all
-// post bodies in JS quickly become unusable past a few hundred posts.
+// Match the header search across published posts and pages.
 const { items: results, nextCursor } = query
-	? await search(query, { collections: ["posts"], limit: 30 })
+	? await search(query, { collections: ["posts", "pages"], status: "published", limit: 30 })
 	: { items: [], nextCursor: undefined };
 
 function escapeHtml(text: string) {
@@ -23,16 +20,15 @@ function escapeHtml(text: string) {
 		.replaceAll("'", "&#39;");
 }
 
-// The snippet is cut from the first indexed field, which for posts is the
-// title. When it is the whole title, show its highlights in the heading
-// instead of repeating the title underneath.
+// When the snippet is the whole title, highlight it in the heading instead
+// of repeating the title underneath.
 const rows = results.map((result) => {
 	const title = result.title ?? "Untitled";
 	const snippetIsTitle =
 		result.snippet?.replaceAll("<mark>", "").replaceAll("</mark>", "") ===
 		escapeHtml(title);
 	return {
-		path: `/posts/${result.slug ?? result.id}`,
+		path: result.url ?? `/${result.collection}/${result.slug ?? result.id}`,
 		title,
 		titleHtml: snippetIsTitle ? result.snippet : undefined,
 		snippet: snippetIsTitle ? undefined : result.snippet,
@@ -46,7 +42,7 @@ const countLabel = nextCursor
 
 <Base
 	title={query ? `Search: ${query}` : "Search"}
-	description="Search blog posts"
+	description="Search posts and pages"
 >
 	<header class="band intro">
 		<div class="frame">
@@ -56,10 +52,10 @@ const countLabel = nextCursor
 				method="get"
 				action="/search"
 				role="search"
-				aria-label="Posts"
+				aria-label="Posts and pages"
 				class="search-form"
 			>
-				<label for="search-query" class="sr-only">Search posts</label>
+				<label for="search-query" class="sr-only">Search posts and pages</label>
 				<div class="search-field">
 					<svg
 						class="search-field__icon"
@@ -79,7 +75,7 @@ const countLabel = nextCursor
 						type="search"
 						name="q"
 						value={query}
-						placeholder="Search posts"
+						placeholder="Search posts and pages"
 						autofocus={!query}
 					/>
 					<button type="submit" class="btn search-field__submit">Search</button>
@@ -88,7 +84,7 @@ const countLabel = nextCursor
 			{
 				!query && (
 					<p class="search-hint">
-						Searches post titles and full text. Not sure where to start?{" "}
+						Searches titles and full text in posts and pages. Not sure where to start?{" "}
 						<a href="/posts">Browse all posts</a>.
 					</p>
 				)
