@@ -111,13 +111,22 @@ const gridPostsWithTags = gridPosts.map((post) => ({
 <Base title={siteTitle} description={siteTagline}>
 
 <div class="home-hero">
-    <img
-        src="/_emdash/api/media/file/01M7SXPDDFZXPSYMCKV3AQA264.01M7SXPEQAA7RDGQDZXHH8VQ6K.png"
-        alt="花々が描かれたクリニックのメイン画像"
-        width="1405"
-        height="572"
-        style="display: block; width: 100%; height: clamp(220px, 30vw, 460px); object-fit: cover; object-position: center;"
-    />
+    <picture>
+        <source
+            media="(max-width: 720px)"
+            srcset="/images/clinic_waiting_natural_mobile.webp"
+            width="1200"
+            height="900"
+        />
+        <img
+            src="/images/clinic_waiting_natural_pc.webp"
+            alt="クリニックの待合室"
+            width="2000"
+            height="1000"
+            fetchpriority="high"
+            style="display: block; width: 100%; height: clamp(220px, 30vw, 460px); object-fit: cover; object-position: 50% 72%;"
+        />
+    </picture>
 </div>
 
 	<header class="band intro">
