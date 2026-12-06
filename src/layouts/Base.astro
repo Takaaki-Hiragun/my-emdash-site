@@ -1,7 +1,6 @@
 ---
 import { getMenuWithCacheHint, getSiteSettingsWithCacheHint } from "emdash";
 import {
-	WidgetArea,
 	EmDashHead,
 	EmDashBodyStart,
 	EmDashBodyEnd,
@@ -51,7 +50,7 @@ if (Astro.cache?.enabled) {
 	Astro.cache.set(menuResult.cacheHint);
 }
 
-const { siteTitle, siteTagline, siteLogo } = resolveBlogSiteIdentity(
+const { siteTitle, siteLogo } = resolveBlogSiteIdentity(
 	settingsResult.data,
 );
 const titleIncludesSiteName =
@@ -117,6 +116,7 @@ function navCurrent(url: string): "page" | "true" | undefined {
 
 const lang = getSiteLocale() ?? "en";
 const monogram = [...siteTitle.trim()][0]?.toUpperCase() ?? "";
+const clinicName = "ひらぐん皮ふ科・アレルギー科";
 const year = new Date().getFullYear();
 ---
 
@@ -314,7 +314,7 @@ const year = new Date().getFullYear();
 							siteLogo ? (
 								<img
 									src={siteLogo.url}
-									alt={siteLogo.alt || siteTitle}
+									alt={siteLogo.alt || clinicName}
 									class="brand__logo"
 								/>
 							) : (
@@ -324,19 +324,22 @@ const year = new Date().getFullYear();
 											{monogram}
 										</span>
 									)}
-									<span class="brand__name">{siteTitle}</span>
+									<span class="brand__name">{clinicName}</span>
 								</>
 							)
 						}
 					</a>
-					{siteTagline && <p class="site-footer__tagline">{siteTagline}</p>}
+					<div class="site-footer__details">
+						{siteLogo && <p>{clinicName}</p>}
+						<address>
+							<p>〒732-0066 広島市東区牛田本町6丁目1-27 うしたみらいビル5階</p>
+							<p>電話 <a href="tel:0825028010">082-502-8010</a></p>
+						</address>
+					</div>
 				</div>
 				{
 					menuItems.length > 0 && (
-						<nav class="site-footer__col" aria-labelledby="footer-navigate">
-							<h2 id="footer-navigate" class="eyebrow">
-								Navigate
-							</h2>
+						<nav aria-label="フッターメニュー">
 							<ul class="site-footer__links">
 								{menuItems.map((item) => (
 									<li>
@@ -357,39 +360,11 @@ const year = new Date().getFullYear();
 						</nav>
 					)
 				}
-				<div class="site-footer__col">
-					<h2 class="eyebrow">Connect</h2>
-					<ul class="site-footer__links">
-						<li>
-							<a href="/rss.xml">
-								<svg
-									viewBox="0 0 24 24"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="1.75"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-									aria-hidden="true"
-									><path d="M4 11a9 9 0 0 1 9 9"></path><path
-										d="M4 4a16 16 0 0 1 16 16"></path><circle
-										cx="5"
-										cy="19"
-										r="1"></circle></svg
-								>
-								RSS feed
-							</a>
-						</li>
-					</ul>
-				</div>
-				<div class="site-footer__col site-footer__widgets">
-					<WidgetArea name="footer" />
-				</div>
 			</div>
 			<div class="band site-footer__bottom">
 				<div class="frame site-footer__bottom-inner">
 					<p class="site-footer__meta">
-						{`© ${year} ${siteTitle}.`} Powered by{" "}
-						<a href="https://emdashcms.com">EmDash</a>
+						{`© ${year} ${clinicName}`}
 					</p>
 					<div class="theme-switcher" role="group" aria-label="Color theme">
 						<button
@@ -1359,21 +1334,23 @@ const year = new Date().getFullYear();
 			/* Footer */
 			.site-footer__grid {
 				display: grid;
-				grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+				grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
 				gap: var(--spacing-10);
 				padding-block: var(--spacing-16) var(--spacing-12);
 			}
 
-			.site-footer__tagline {
+			.site-footer__details {
 				margin-top: var(--spacing-4);
-				max-width: 34ch;
 				font-size: var(--font-size-sm);
 				color: var(--color-text-secondary);
 			}
 
-			.site-footer__col .eyebrow,
-			.site-footer__widgets :global(.widget__title) {
-				margin-bottom: var(--spacing-4);
+			.site-footer__details address {
+				font-style: normal;
+			}
+
+			.site-footer__details a {
+				color: inherit;
 			}
 
 			.site-footer__links {
@@ -1395,37 +1372,6 @@ const year = new Date().getFullYear();
 				color: var(--color-text);
 			}
 
-			.site-footer__links svg {
-				width: 15px;
-				height: 15px;
-			}
-
-			.site-footer__widgets :global(.widget-area) {
-				display: grid;
-				gap: var(--spacing-8);
-			}
-
-			.site-footer__widgets :global(.widget__title) {
-				font-family: var(--font-mono);
-				font-size: var(--font-size-label);
-				font-weight: 500;
-				letter-spacing: var(--tracking-wider);
-				text-transform: uppercase;
-				color: var(--color-muted);
-			}
-
-			.site-footer__widgets :global(.widget__content) {
-				font-size: var(--font-size-sm);
-				line-height: var(--leading-relaxed);
-				color: var(--color-text-secondary);
-			}
-
-			.site-footer__widgets :global(.widget__content ul) {
-				display: grid;
-				gap: var(--spacing-3);
-				list-style: none;
-			}
-
 			.site-footer__bottom-inner {
 				display: flex;
 				flex-wrap: wrap;
@@ -1438,10 +1384,6 @@ const year = new Date().getFullYear();
 			.site-footer__meta {
 				font-size: var(--font-size-xs);
 				color: var(--color-muted);
-			}
-
-			.site-footer__meta a {
-				color: var(--color-text-secondary);
 			}
 
 			.theme-switcher {
@@ -1495,13 +1437,8 @@ const year = new Date().getFullYear();
 
 			@media (max-width: 900px) {
 				.site-footer__grid {
-					grid-template-columns: repeat(2, minmax(0, 1fr));
 					gap: var(--spacing-8);
 					padding-block: var(--spacing-12) var(--spacing-10);
-				}
-
-				.site-footer__brand {
-					grid-column: 1 / -1;
 				}
 			}
 
@@ -1538,11 +1475,13 @@ const year = new Date().getFullYear();
 				}
 			}
 
-			@media (max-width: 560px) {
+			@media (max-width: 720px) {
 				.site-footer__grid {
 					grid-template-columns: minmax(0, 1fr);
 				}
+			}
 
+			@media (max-width: 560px) {
 				.brand__name {
 					max-width: 9rem;
 				}
