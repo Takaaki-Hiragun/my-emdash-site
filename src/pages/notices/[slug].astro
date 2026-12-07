@@ -1,0 +1,83 @@
+---
+import {
+  getEmDashEntry,
+  getSeoMeta,
+  decodeSlug,
+  getSiteSettings,
+} from "emdash";
+import { PortableText } from "emdash/ui";
+import Base from "../../layouts/Base.astro";
+import { resolveBlogSiteIdentity } from "../../utils/site-identity";
+import "../../styles/prose.css";
+
+export const prerender = false;
+
+const headers = Astro.response.headers;
+headers.set("Cache-Control", "private, no-store");
+headers.set("X-Robots-Tag", "noindex, nofollow");
+headers.set("Referrer-Policy", "no-referrer");
+
+const slug = decodeSlug(Astro.params.slug);
+
+if (!slug || !Astro.url.searchParams.has("_preview")) {
+  return new Response(null, { status: 404, headers });
+}
+
+const { entry: notice, isPreview, error } =
+  await getEmDashEntry("notices", slug);
+
+if (error) throw error;
+
+if (!notice || !isPreview) {
+  return new Response(null, { status: 404, headers });
+}
+
+const { siteTitle } =
+  resolveBlogSiteIdentity(await getSiteSettings());
+
+const seo = getSeoMeta(notice, {
+  siteTitle,
+  siteUrl: Astro.url.origin,
+  path: `/notices/${encodeURIComponent(notice.data.slug || slug)}`,
+});
+---
+
+<Base
+  title={seo.title}
+  pageTitle={seo.ogTitle}
+  description={seo.description}
+  image={seo.ogImage}
+  canonical={seo.canonical}
+  robots="noindex, nofollow"
+  type="article"
+>
+  <article class="notice-article frame">
+    <p class="preview-label">下書きプレビュー</p>
+    <h1>{notice.data.title}</h1>
+    <div class="prose">
+      <PortableText value={notice.data.body ?? []} />
+    </div>
+  </article>
+</Base>
+
+<style>
+  .notice-article {
+    max-width: 900px;
+    margin-inline: auto;
+    padding: 3rem 1.5rem 5rem;
+  }
+
+  .notice-article h1 {
+    font-size: clamp(1.6rem, 3vw, 2.2rem);
+    margin-bottom: 2rem;
+  }
+
+  .preview-label {
+    background: #fff3cd;
+    color: #856404;
+    padding: 0.75rem 1rem;
+    border-radius: 6px;
+    margin-bottom: 2rem;
+    font-size: 0.9rem;
+  }
+</style>
