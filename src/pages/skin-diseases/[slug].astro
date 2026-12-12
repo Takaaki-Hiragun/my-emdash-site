@@ -1,0 +1,130 @@
+---
+import {
+  getEmDashEntry,
+  getSeoMeta,
+  getSiteSettings,
+  decodeSlug,
+} from "emdash";
+import { PortableText } from "emdash/ui";
+import Base from "../../layouts/Base.astro";
+import { resolveBlogSiteIdentity } from "../../utils/site-identity";
+import "../../styles/prose.css";
+
+export const prerender = false;
+
+// Disease pages enabled during migration
+const diseaseSlugs = new Set([
+  "atopic-dermatitis",
+]);
+
+const slug = decodeSlug(Astro.params.slug);
+
+const headers = Astro.response.headers;
+headers.set("Cache-Control", "private, no-store");
+headers.set("X-Robots-Tag", "noindex, nofollow");
+headers.set("Referrer-Policy", "no-referrer");
+
+if (!slug || !diseaseSlugs.has(slug)) {
+  return new Response(null, { status: 404, headers });
+}
+
+const { entry: page, isPreview, error } =
+  await getEmDashEntry("pages", slug);
+
+if (error) throw error;
+
+// Preview only during migration
+if (!page || !isPreview) {
+  return new Response(null, { status: 404, headers });
+}
+
+const { siteTitle } = resolveBlogSiteIdentity(
+  await getSiteSettings()
+);
+
+const seo = getSeoMeta(page, {
+  siteTitle,
+  siteUrl: Astro.url.origin,
+  path: `/skin-diseases/${slug}/`,
+});
+---
+
+<Base
+  title={seo.title}
+  pageTitle={seo.ogTitle}
+  description={seo.description}
+  image={seo.ogImage}
+  canonical={seo.canonical}
+  robots="noindex, nofollow"
+  content={{
+    collection: "pages",
+    id: page.data.id,
+    slug,
+  }}
+>
+  <article class="band disease">
+    <div class="frame disease__layout">
+
+      <div class="disease__preview">
+        下書きプレビュー
+      </div>
+
+      <header>
+        <h1
+          class="disease__title"
+          {...page.edit.title}
+        >
+          {page.data.title}
+        </h1>
+      </header>
+
+      <div
+        class="prose disease__body"
+        {...page.edit.content}
+      >
+        <PortableText value={page.data.content ?? []} />
+      </div>
+
+    </div>
+  </article>
+</Base>
+
+<style>
+  .disease {
+    padding-block: 2.5rem 5rem;
+  }
+
+  .disease__layout {
+    display: grid;
+    grid-template-columns: minmax(0, 850px);
+    justify-content: center;
+    row-gap: 2rem;
+  }
+
+  .disease__title {
+    font-size: clamp(1.8rem, 1.35rem + 2vw, 2.8rem);
+    line-height: 1.4;
+    margin: 0;
+  }
+
+  .disease__body {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .disease__body > :global(h2:not(:first-child)) {
+    margin-block-start: 2.75rem;
+  }
+
+  .disease__body > :global(h3) {
+    margin-block-start: 1.5rem;
+  }
+
+  .disease__preview {
+    padding: 0.75rem 1rem;
+    border-radius: 6px;
+    background: #fef3c7;
+    color: #92400e;
+    font-size: 0.9rem;
+  }
+</style>
