@@ -23,7 +23,71 @@ const { entry: page, cacheHint } = await getEmDashEntry("pages", slug);
 if (!page) {
 	return Astro.rewrite("/404");
 }
+// Redirect disease previews to the shared template
+const diseasePreviewSlugs = new Set([
+  "acne",
+  "alopecia-areata",
+  "animal-bites",
+  "apremilast",
+  "asteatotic-dermatitis",
+  "atopic-dermatitis",
+  "bullous-pemphigoid",
+  "burn",
+  "contact-dermatitis",
+  "corn-tylosis",
+  "delgocitinib",
+  "dlst",
+  "drug-eruption",
+  "dupilumab",
+  "epidermoid-cyst",
+  "herpes-simplex",
+  "hyperhidrosis",
+  "impetigo",
+  "ingrown-nails",
+  "japanese-baseline-series",
+  "keratosis-pilaris",
+  "lichen-planus",
+  "malassezia-folliculitis",
+  "malassezia-related-diseases",
+  "miliaria",
+  "molluscum",
+  "narrow-band-uvb",
+  "omalizumab",
+  "parapsoriasis",
+  "pemphigus-vulgaris",
+  "perioral-dermatitis",
+  "ppp",
+  "prurigo",
+  "psoriasis",
+  "rosacea",
+  "sadbe",
+  "scabies",
+  "seborrheic-dermatitis",
+  "seborrheic-keratosis",
+  "shingrix",
+  "tick-bites",
+  "tinea",
+  "tinea-versicolor",
+  "urticaria",
+  "varicella",
+  "varicella-zoster",
+  "verruca-vulgaris",
+]);
 
+if (
+  diseasePreviewSlugs.has(slug) &&
+  Astro.url.searchParams.has("_preview")
+) {
+  return new Response(null, {
+    status: 302,
+    headers: {
+      "Location": `/skin-diseases/${encodeURIComponent(slug)}${Astro.url.search}`,
+      "Cache-Control": "private, no-store",
+      "Referrer-Policy": "no-referrer",
+      "X-Robots-Tag": "noindex, nofollow",
+    },
+  });
+}
 const content = page.data.content ?? [];
 const bookingLabel = "Web予約はこちら";
 const nextSectionIndex = isPatientGuide
