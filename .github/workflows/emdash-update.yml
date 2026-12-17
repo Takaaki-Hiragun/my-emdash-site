@@ -1,0 +1,68 @@
+name: EmDash update
+
+on:
+  schedule:
+    - cron: '23 0 * * 1' # Monday 09:23 JST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emdash-update-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: pnpm/action-setup@v6
+      - run: pnpm install --frozen-lockfile
+
+      - name: Prepare update and work order
+        id: update
+        shell: bash
+        env:
+          # The official updater runs pnpm install after editing package.json.
+          pnpm_config_frozen_lockfile: 'false'
+        run: |
+          npx --yes upgrade-emdash@latest --yes
+
+          if git diff --quiet HEAD -- package.json pnpm-workspace.yaml pnpm-lock.yaml; then
+            echo 'No EmDash update is available.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          report="$RUNNER_TEMP/emdash-update"
+          mkdir -p "$report"
+          cp .emdash/UPGRADE.md "$report/UPGRADE.md"
+          git add -- package.json pnpm-workspace.yaml pnpm-lock.yaml .agents/skills skills-lock.json
+          git diff --cached --binary HEAD -- > "$report/emdash-update.patch"
+          printf 'Base commit: `%s`\n\nSee the emdash-update artifact for the patch and work order.\n' \
+            "$(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          echo 'available=true' >> "$GITHUB_OUTPUT"
+
+      - name: Check types
+        if: steps.update.outputs.available == 'true'
+        run: pnpm typecheck
+
+      - name: Build
+        if: ${{ !cancelled() && steps.update.outputs.available == 'true' }}
+        run: pnpm build
+
+      - name: Upload update candidate
+        if: ${{ !cancelled() && steps.update.outputs.available == 'true' }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: emdash-update
+          path: ${{ runner.temp }}/emdash-update/
+          if-no-files-found: error
+          retention-days: 14
