@@ -120,12 +120,12 @@ const kanaRows = ["あ", "か", "さ", "た", "な", "は", "ま", "や", "ら",
 <script>
   const directory = document.querySelector('[data-disease-index]');
   const search = document.querySelector<HTMLInputElement>('#disease-search');
-  const kana = document.querySelector<HTMLSelectElement>('#disease-kana');
+  const kana = document.querySelector('#disease-kana');
   const filters = document.querySelector<HTMLElement>('[data-filters]');
   const feedback = document.querySelector<HTMLElement>('[data-feedback]');
   const nav = document.querySelector<HTMLElement>('[data-category-nav]');
 
-  if (directory && search && kana && filters && feedback && nav) {
+  if (directory && search && kana instanceof HTMLSelectElement && filters && feedback && nav) {
     const rows = ['あいうえお', 'かきくけこがぎぐげご', 'さしすせそざじずぜぞ', 'たちつてとだぢづでど', 'なにぬねの', 'はひふへほばびぶべぼぱぴぷぺぽ', 'まみむめも', 'やゆよ', 'らりるれろ', 'わをん'];
     const normalize = (value: string) => value.normalize('NFKC').toLowerCase()
       .replace(/[ァ-ヶ]/g, (letter) => String.fromCharCode(letter.charCodeAt(0) - 0x60));

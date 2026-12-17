@@ -4,6 +4,7 @@ import {
   getSeoMeta,
   decodeSlug,
   getSiteSettings,
+  type PortableTextBlock,
 } from "emdash";
 import { PortableText } from "emdash/ui";
 import Base from "../../layouts/Base.astro";
@@ -35,10 +36,15 @@ if (!notice || !isPreview) {
 const { siteTitle } =
   resolveBlogSiteIdentity(await getSiteSettings());
 
+const noticeSlug = typeof notice.data.slug === "string" && notice.data.slug
+  ? notice.data.slug
+  : slug;
+const body: PortableTextBlock[] = Array.isArray(notice.data.body) ? notice.data.body : [];
+
 const seo = getSeoMeta(notice, {
   siteTitle,
   siteUrl: Astro.url.origin,
-  path: `/notices/${encodeURIComponent(notice.data.slug || slug)}`,
+  path: `/notices/${encodeURIComponent(noticeSlug)}`,
 });
 ---
 
@@ -55,7 +61,7 @@ const seo = getSeoMeta(notice, {
     <p class="preview-label">下書きプレビュー</p>
     <h1>{notice.data.title}</h1>
     <div class="prose">
-      <PortableText value={notice.data.body ?? []} />
+      <PortableText value={body} />
     </div>
   </article>
 </Base>

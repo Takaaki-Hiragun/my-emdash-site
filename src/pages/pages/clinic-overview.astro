@@ -2,6 +2,7 @@
 import { getEmDashEntry } from "emdash";
 import { PortableText } from "emdash/ui";
 import Base from "../../layouts/Base.astro";
+import { extractText } from "../../utils/reading-time";
 import "../../styles/prose.css";
 
 const slug = "clinic-overview";
@@ -57,9 +58,7 @@ const description = "ひらぐん皮ふ科・アレルギー科の診療方針�
                     ? body.findIndex((block) => block._type === "image")
                     : -1;
                   const greetingPhoto = body[photoIndex];
-                  const heading = blocks[start].children
-                    .map((span: { text?: string }) => span.text ?? "")
-                    .join("");
+                  const heading = extractText(blocks.slice(start, start + 1));
                   return (
                     <section aria-labelledby={section.id}>
                       <h2 id={section.id}>{heading}</h2>
