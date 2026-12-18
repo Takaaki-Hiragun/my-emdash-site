@@ -1,0 +1,50 @@
+---
+import { getEmDashEntry } from "emdash";
+import { isPriceBook } from "../plugins/prices/model";
+import { treatments, treatmentPriceRows } from "../plugins/prices/treatments";
+import { groupPriceRows } from "../utils/price-presentation";
+import PriceTable from "./PriceTable.astro";
+
+interface Props { treatment?: keyof typeof treatments }
+const { treatment } = Astro.props;
+const { entry, cacheHint, error } = await getEmDashEntry("prices", "current");
+if (error) throw error;
+if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
+const book = isPriceBook(entry?.data.book) ? entry.data.book : null;
+const rows = book && treatment ? treatmentPriceRows(book.general, treatment) : [];
+const sections = book && !treatment ? [
+  { id: "general-price", title: "診察・文書・処方など", groups: groupPriceRows(book.general, "general-price") },
+  { id: "cosmetics-price", title: "化粧品など", groups: groupPriceRows(book.cosmetics, "cosmetics-price") },
+] : [];
+---
+{book && (treatment ? (rows.length > 0 &&
+  <PriceTable id="treatment-price" title="施術料金" rows={rows} />
+) : (
+  <>
+    <nav class="price-nav" aria-label="価格表の分類">
+      {sections.map((section) => (
+        <div>
+          <a class="price-nav-title" href={`#${section.id}`}>{section.title}</a>
+          <ul>
+            {section.groups.filter(({ name }) => name).map(({ id, name }) => (
+              <li><a href={`#${id}`}>{name}</a></li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </nav>
+    <PriceTable id="general-price" title="診察・文書・処方など" rows={book.general} />
+    <p>検査・処置・処方には、別途自費の初診料または再診料がかかります。</p>
+    <PriceTable id="cosmetics-price" title="化粧品など" rows={book.cosmetics} />
+    <p>化粧品などは、診察なしで受付で購入できます。</p>
+  </>
+))}
+
+
+<style>
+  .price-nav { display: grid; gap: 0.75rem; margin-block: 1.25rem 2rem; padding: 1rem; border: 1px solid var(--color-border); }
+  .price-nav-title { font-weight: 700; }
+  ul { display: flex; flex-wrap: wrap; gap: 0.15rem 1rem; padding: 0; margin: 0.4rem 0 0; list-style: none; }
+  li { margin: 0; }
+  a { display: inline-block; padding-block: 0.2rem; overflow-wrap: anywhere; text-underline-offset: 0.2em; }
+</style>

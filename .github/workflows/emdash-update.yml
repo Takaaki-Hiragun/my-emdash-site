@@ -54,12 +54,34 @@ jobs:
         if: steps.update.outputs.available == 'true'
         run: pnpm typecheck
 
+      - name: Test price imports
+        if: steps.update.outputs.available == 'true'
+        run: pnpm test:prices
+
+      - name: Test price publishing in Chromium
+        if: steps.update.outputs.available == 'true'
+        shell: bash
+        env:
+          PRICE_TEST_ORIGIN: http://127.0.0.1:4387
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          pnpm dev --host 127.0.0.1 --port 4387 > "$RUNNER_TEMP/price-test-server.log" 2>&1 &
+          server=$!
+          trap 'pnpm exec astro dev stop || kill "$server" 2>/dev/null || true' EXIT
+          if ! curl --retry 30 --retry-delay 1 --retry-connrefused --fail --silent \
+            "$PRICE_TEST_ORIGIN/_emdash/api/setup/status" > /dev/null; then
+            cat "$RUNNER_TEMP/price-test-server.log"
+            exit 1
+          fi
+          pnpm test:prices:browser
+
       - name: Build
-        if: ${{ !cancelled() && steps.update.outputs.available == 'true' }}
+        if: steps.update.outputs.available == 'true'
         run: pnpm build
 
       - name: Upload update candidate
-        if: ${{ !cancelled() && steps.update.outputs.available == 'true' }}
+        if: ${{ success() && steps.update.outputs.available == 'true' }}
         uses: actions/upload-artifact@v6
         with:
           name: emdash-update
