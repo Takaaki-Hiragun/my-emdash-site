@@ -26,7 +26,7 @@ export default defineConfig({
                 version: "0.1.0",
                 format: "native",
                 entrypoint: fileURLToPath(new URL("./src/plugins/prices/plugin.ts", import.meta.url)),
-                adminEntry: fileURLToPath(new URL("./src/plugins/prices/admin.tsx", import.meta.url)),
+                adminEntry: "@clinic-prices/admin",
             }],
 		}),
 	],
@@ -46,5 +46,10 @@ export default defineConfig({
 			fallbacks: ["monospace"],
 		},
 	],
-	devToolbar: { enabled: false },
+	vite: {
+        resolve: {
+            alias: { "@clinic-prices/admin": fileURLToPath(new URL("./src/plugins/prices/admin.tsx", import.meta.url)) },
+        },
+    },
+    devToolbar: { enabled: false },
 });

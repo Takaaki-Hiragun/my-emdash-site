@@ -2,7 +2,7 @@ import { ContentSaveRejectedError, definePlugin, definePluginRoute } from "emdas
 import { identifyRows, isPriceBook, isPriceKind } from "./model.ts";
 import { listSheets, maxWorkbookBytes, openWorkbook } from "./workbook.ts";
 
-const adminEntry = new URL("./admin.tsx", import.meta.url).pathname;
+const adminEntry = "@clinic-prices/admin";
 const page = { path: "/import", label: "価格表の取り込み", icon: "table" };
 
 export function createPlugin() {
