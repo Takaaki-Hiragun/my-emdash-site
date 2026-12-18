@@ -67,9 +67,19 @@ The first deployment provisions the named D1 database and R2 bucket from `wrangl
 
 1. 更新候補を適用する前に、実行結果の型チェックとビルド、および `UPGRADE.md` を確認します。チェックが失敗した場合も成果物から内容を確認できます。
 2. 最新の `main` から作成した作業ブランチで、ダウンロードした差分を `git apply --check /path/to/emdash-update.patch` で確認し、`git apply /path/to/emdash-update.patch` で適用します。差分が適用できない場合は最新の `main` でワークフローを再実行します。
-3. `pnpm install --frozen-lockfile` を実行し、`UPGRADE.md` に記載のサイト固有の対応と対象データベースのマイグレーション状況を確認します。バックアップが必要な場合は、デプロイや更新後のサイト起動より先に復元点を取得します。[EmDash 公式の更新手順](https://docs.emdashcms.com/deployment/updating/)
+3. `pnpm install --frozen-lockfile` を実行し、`UPGRADE.md` に記載のサイト固有の対応と対象データベースのマイグレーション状況を確認します。
+4. EmDash 本体の更新ごとに、マイグレーション適用・更新版の起動・デプロイより先に、以下の更新前バックアップを取得して検証します。[EmDash 公式の更新手順](https://docs.emdashcms.com/deployment/updating/)
 
 `wrangler.jsonc` では Cloudflare のプレビューと公開サイトに同じ D1 と R2 を指定しています。更新ブランチをプッシュする前に、Cloudflare のプレビュービルド設定と接続先を確認してください。[Cloudflare Workers のプレビュービルド設定](https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/)
+
+### 更新前バックアップ
+
+1. 本番ヘルスチェック `/_emdash/api/health` で更新前の EmDash バージョンを確認します。DB 名・UUID、取得日時（タイムゾーン付き）、稼働中の Worker バージョンを記録します。同じ作業時間帯に以下の3点を保存します。
+   - **D1 の SQL ダンプ** — 本番 D1 のテーブル定義・データ・索引・トリガーを SQL で取得します。FTS5 がある場合は、EmDash 公式のテーブル指定手順に従い、再構築可能な検索索引と Cloudflare 内部テーブルを除きます。別のローカル SQLite に読み込み、対象テーブル、`PRAGMA integrity_check`、`PRAGMA foreign_key_check`、SQL の SHA-256、D1 の文長制限を確認します。
+   - **D1 Time Travel** — `pnpm exec wrangler d1 time-travel info my-emdash-site --json` で本番 D1 のブックマークを保存し、空でないことを確認します。
+   - **R2** — `my-emdash-media` の全オブジェクトの実体と、元のキー・サイズ・コンテンツタイプなどのメタデータを保存します。全件のサイズとチェックサムを照合します。
+2. 取得日時とバージョンを名前に含め、アクセス制限のあるリポジトリ外の保管先に保存します。バックアップ本体・復元用の鍵・ブックマークは GitHub にコミットしたり、Actions の成果物に含めたりしません。暗号化設定を使用している場合は、対応する鍵の履歴を別のシークレット保管先で管理します。
+3. 3点の取得と検証を終えてから、確認済みの本番 D1 にマイグレーションを適用し、同じビルドをデプロイします。[EmDash 公式のバックアップと復元手順](https://docs.emdashcms.com/guides/backups/)
 
 ## See Also
 
