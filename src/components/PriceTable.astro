@@ -1,0 +1,45 @@
+---
+import { formatPriceDisplay, groupPriceRows } from "../utils/price-presentation";
+import type { PriceRow } from "../plugins/prices/model";
+interface Props { title: string; rows: PriceRow[]; id: string }
+const { title, rows, id } = Astro.props;
+const groups = groupPriceRows(rows, id);
+---
+<section class="price-section" aria-labelledby={id}>
+  <h2 id={id}>{title}</h2>
+  <div class="price-table-scroll" tabindex="0" role="region" aria-labelledby={id}>
+    <table aria-labelledby={id}>
+      <colgroup><col class="item-column" /><col class="amount-column" /></colgroup>
+      <thead><tr><th scope="col">項目</th><th class="price-amount" scope="col">価格（税込・円）</th></tr></thead>
+      {groups.map((group) => (
+        <tbody>
+          {group.name && <tr id={group.id} class="price-group"><th scope="rowgroup" colspan="2">{group.name}</th></tr>}
+          {group.rows.map((row) => row.kind === "note" ?
+            <tr class="price-note"><td colspan="2">{row.label}</td></tr> :
+            <tr data-price-id={row.id}>
+              <th class="price-item" scope="row">{row.label}{row.annotation && <span class="annotation">{row.annotation}</span>}</th>
+              <td class="price-amount">{formatPriceDisplay(row.display)}</td>
+            </tr>
+          )}
+        </tbody>
+      ))}
+    </table>
+  </div>
+</section>
+
+<style>
+  .price-section { margin-block: 2rem; min-inline-size: 0; }
+  .price-section h2 { margin-block-end: 0.75rem; scroll-margin-top: calc(var(--nav-height, 4rem) + 1rem); }
+  .price-table-scroll { overflow-x: auto; max-inline-size: 100%; }
+  .price-table-scroll:focus-visible { outline: 2px solid var(--color-ring, currentColor); outline-offset: -2px; }
+  table { inline-size: 100%; border-collapse: collapse; table-layout: fixed; }
+  .amount-column { width: 32%; }
+  th, td { border-block-end: 1px solid var(--color-border); padding: 0.65rem 0.5rem; text-align: start; vertical-align: top; overflow-wrap: anywhere; }
+  .price-amount { text-align: right; font-variant-numeric: tabular-nums; }
+  .price-item { font-weight: 400; }
+  .price-group { scroll-margin-top: calc(var(--nav-height, 4rem) + 1rem); }
+  .price-group th { background: var(--color-fill); font-weight: 700; }
+  .price-note { color: var(--color-text-secondary); }
+  .annotation { display: block; font-size: 0.875em; margin-block-start: 0.25em; }
+  @media (max-width: 480px) { .amount-column { width: 36%; } th, td { padding-inline: 0.25rem; } }
+</style>

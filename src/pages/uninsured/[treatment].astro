@@ -1,0 +1,25 @@
+---
+import { getEmDashEntry } from "emdash";
+import { PortableText } from "emdash/ui";
+import Base from "../../layouts/Base.astro";
+import UninsuredPrices from "../../components/UninsuredPrices.astro";
+import { treatments } from "../../plugins/prices/treatments";
+
+const slug = Astro.params.treatment;
+if (!slug || !Object.hasOwn(treatments, slug)) return Astro.rewrite("/404");
+const treatment = slug as keyof typeof treatments;
+const { entry: page, cacheHint } = await getEmDashEntry("pages", slug);
+if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
+const title = page?.data.title ?? treatments[treatment].title;
+---
+<Base title={title}>
+  <article class="band"><div class="frame treatment-page">
+    <h1>{title}</h1>
+    {page && <PortableText value={page.data.content} />}
+    <UninsuredPrices treatment={treatment} />
+  </div></article>
+</Base>
+
+<style>
+.treatment-page { box-sizing: border-box; max-width: 54rem; margin-inline: auto; padding-block: 2rem; }
+</style>

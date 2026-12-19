@@ -11,6 +11,18 @@
 		"tagline": "Thoughts on building for the web"
 	},
 	"collections": [
+        {
+            "slug": "prices",
+            "label": "価格表",
+            "labelSingular": "価格表",
+            "routable": false,
+            "supports": ["drafts", "revisions"],
+            "fields": [
+                { "slug": "title", "label": "タイトル", "type": "string", "required": true },
+                { "slug": "book", "label": "価格データ", "type": "json", "required": true },
+                { "slug": "source", "label": "取り込み元", "type": "json" }
+            ]
+        },
 		{
 			"slug": "posts",
 			"label": "Posts",

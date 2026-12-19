@@ -1,0 +1,12 @@
+.price-admin { max-width: 70rem; margin: 1.5rem auto; padding: 1rem; display: grid; gap: 1rem; }
+.price-admin fieldset { display: flex; align-items: end; flex-wrap: wrap; gap: 0.75rem; padding: 1rem; border: 1px solid currentColor; border-radius: 0.5rem; }
+.price-admin label { display: grid; gap: 0.35rem; min-width: 0; }
+.price-admin :is(button, select, input) { min-height: 2.75rem; max-width: 100%; }
+.price-admin button { border: 1px solid currentColor; border-radius: 0.4rem; padding: 0.35rem 0.8rem; width: fit-content; margin: 0.25rem; }
+.price-admin button:disabled { opacity: 0.5; }
+.price-admin summary { cursor: pointer; min-height: 2.75rem; padding: 0.6rem 0; }
+.price-admin .price-scroll { overflow-x: auto; }
+.price-admin table { width: 100%; border-collapse: collapse; }
+.price-admin :is(td, th) { padding: 0.55rem; text-align: start; border-bottom: 1px solid currentColor; }
+.price-admin small { display: block; }
+.price-admin [role="alert"] { border-inline-start: 4px solid #b54b32; padding-inline-start: 0.65rem; }
