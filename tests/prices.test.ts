@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { compareRows, matchRows, parseAmount, readRows } from "../src/plugins/prices/model.ts";
+import { compareRows, isPriceBook, matchRows, parseAmount, readRows } from "../src/plugins/prices/model.ts";
+import { createPlugin } from "../src/plugins/prices/plugin.ts";
 import { openWorkbook } from "../src/plugins/prices/workbook.ts";
 import { treatments, treatmentPriceRows } from "../src/plugins/prices/treatments.ts";
 import { publicGrid, juneGrid, fixtureWorkbook } from "./price-fixtures.ts";
@@ -102,4 +103,35 @@ test("実際の原本で96項目を照合し、6月原本の改定メモを検�
   assert.ok(june.reviews.some((row) => row.cell === "D18" && row.canSetPrice && row.canSetLabel));
   const old = matchRows(load("自費診療分価格（202606)一般_hp.xlsx").rows, [], "general").rows;
   assert.deepEqual(counts(compareRows(old, matchRows(july.rows, old, "general").rows)), [3, 0, 0]);
+});
+
+test("公開用の価格データから院内情報や未知のフィールドを拒否する", () => {
+  const general = book("general");
+  const valid = { general, cosmetics: book("cosmetics") };
+  assert.equal(isPriceBook(valid), true);
+  for (const patch of [
+    { label: "スタッフ用" }, { annotation: "仕入価格 500円" },
+    { supplierPrice: 500 }, { sourceDisplay: "仕入れ 500円" },
+  ]) {
+    assert.equal(isPriceBook({ ...valid, general: [{ ...general[0], ...patch }, ...general.slice(1)] }), false);
+  }
+});
+
+test("管理者に限って価格データを保存・公開できる", async () => {
+  const plugin = createPlugin();
+  assert.equal(plugin.routes.workbook.permission, "plugins:manage");
+  const save = plugin.hooks["content:beforeSave"]!.handler;
+  const publish = plugin.hooks["content:beforePublish"]!.handler;
+  const admin = { id: "admin", role: 50 };
+  const editor = { id: "editor", role: 40 };
+  const data = { book: { general: book("general"), cosmetics: book("cosmetics") } };
+  const event = { collection: "prices", isNew: false, content: data };
+  const policy = { collection: "prices", content: { data }, origin: { source: "api" as const } };
+  for (const actor of [editor, undefined]) {
+    await assert.rejects(() => save({ ...event, actor }, {} as never), /管理者のみ/);
+    assert.equal((await publish({ ...policy, actor }, {} as never))?.cancel, true);
+  }
+  await assert.rejects(() => save({ ...event, actor: admin, editedBy: ["editor"] }, {} as never), /管理者のみ/);
+  await save({ ...event, actor: admin, editedBy: [admin.id] }, {} as never);
+  assert.equal(await publish({ ...policy, actor: admin }, {} as never), undefined);
 });

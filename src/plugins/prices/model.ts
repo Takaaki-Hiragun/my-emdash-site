@@ -21,6 +21,13 @@ export type PriceBook = Record<PriceKind, PriceRow[]>;
 export const emptyBook: PriceBook = { general: [], cosmetics: [] };
 export const catalogTitle = { general: "一般", cosmetics: "化粧品" };
 
+export const internalPriceText = /院内(?:用|専用|限り)|内部用|原価|仕入[れ額値価格]*|卸値|職員用|スタッフ用|非公開|サンプル単価/;
+
+const priceRowFields = new Set([
+  "id", "sourceRow", "kind", "group", "label", "display", "sourceDisplay",
+  "amount", "unit", "repeatAmount", "annotation", "treatment",
+]);
+
 export function normalize(text: string) {
   return text.normalize("NFKC").replace(/\s+/g, " ").trim();
 }
@@ -163,20 +170,27 @@ export function compareRows(previous: PriceRow[], next: PriceRow[]) {
 }
 
 export function isPriceBook(value: unknown): value is PriceBook {
-  if (!value || typeof value !== "object") return false;
+  if (!value || typeof value !== "object" ||
+      Object.keys(value).some((key) => key !== "general" && key !== "cosmetics")) return false;
   const record = value as Partial<PriceBook>;
   return (["general", "cosmetics"] as const).every((kind) => {
     const rows = record[kind];
     if (!Array.isArray(rows) || rows.length > 300) return false;
     const ids = new Set<string>();
     return rows.every((row) => {
-      if (!row || typeof row.id !== "string" || !row.id.startsWith(kind + "-") ||
+      if (!row || Object.keys(row).some((key) => !priceRowFields.has(key)) || typeof row.id !== "string" || !row.id.startsWith(kind + "-") ||
           ids.has(row.id) || typeof row.label !== "string" || typeof row.group !== "string" ||
           typeof row.display !== "string" || !Number.isInteger(row.sourceRow) ||
           [row.label, row.group, row.display].some((value) => value.length > 1000) ||
           (row.annotation !== undefined && (typeof row.annotation !== "string" || row.annotation.length > 1000)) ||
           (row.sourceDisplay !== undefined && (typeof row.sourceDisplay !== "string" || row.sourceDisplay.length > 1000)) ||
           (row.treatment !== undefined && !Object.hasOwn(treatments, row.treatment))) return false;
+      if (internalPriceText.test(normalize([row.group, row.label, row.display, row.annotation ?? ""].join(" ")))) return false;
+      if (row.sourceDisplay !== undefined) {
+        const original = parseAmount(row.sourceDisplay);
+        if (!original || original.amount !== row.amount || original.unit !== row.unit ||
+            original.repeatAmount !== row.repeatAmount) return false;
+      }
       ids.add(row.id);
       if (row.kind === "note") return row.display === "" && row.amount === undefined;
       const price = parseAmount(row.display);

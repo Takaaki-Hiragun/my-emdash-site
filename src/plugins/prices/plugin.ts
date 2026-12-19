@@ -1,9 +1,25 @@
+import type { ActorInfo } from "emdash";
 import { ContentSaveRejectedError, definePlugin, definePluginRoute } from "emdash";
 import { matchRows, isPriceBook } from "./model.ts";
 import { maxWorkbookBytes, openWorkbook, type CellDecision } from "./workbook.ts";
 
 const adminEntry = "@clinic-prices/admin";
 const page = { path: "/import", label: "価格表の取り込み", icon: "table" };
+
+// EmDash 1.8 RBAC role for plugins:manage.
+const administratorRole = 50;
+const adminOnly = "価格表を操作できるのは管理者のみです。";
+
+function isAdministrator(actor?: ActorInfo) {
+  return (actor?.role ?? 0) >= administratorRole;
+}
+
+function isSourceMetadata(source: unknown) {
+  return source == null || (typeof source === "object" && !Array.isArray(source) &&
+    Object.entries(source).every(([kind, value]) =>
+      (kind === "general" || kind === "cosmetics") &&
+      typeof value === "string" && /^SHA-256 [a-f0-9]{64}$/.test(value)));
+}
 
 export function createPlugin() {
   return definePlugin({
@@ -12,25 +28,38 @@ export function createPlugin() {
     admin: { entry: adminEntry, pages: [page] },
     capabilities: ["content:write", "hooks.content-policy:register"],
     hooks: {
-      "content:beforeSave": async ({ collection, content }) => {
-        if (collection === "prices" && "book" in content && !isPriceBook(content.book)) {
+      "content:beforeSave": async ({ collection, content, actor, editedBy }) => {
+        if (collection !== "prices") return;
+        if (!isAdministrator(actor) || editedBy?.some((id) => id !== actor?.id)) {
+          throw new ContentSaveRejectedError(adminOnly);
+        }
+        if (("book" in content && !isPriceBook(content.book)) || !isSourceMetadata(content.source)) {
           throw new ContentSaveRejectedError("価格表のデータ形式が正しくありません。");
         }
       },
-      "content:beforePublish": async ({ collection, content }) => {
+      "content:beforePublish": async ({ collection, content, actor }) => {
         if (collection !== "prices") return;
+        if (!isAdministrator(actor)) return { cancel: true, reason: adminOnly };
         const data = content.data;
         const book = data && typeof data === "object" && "book" in data ? data.book : null;
+        const source = data && typeof data === "object" && "source" in data ? data.source : undefined;
+        if (!isSourceMetadata(source)) return { cancel: true, reason: "取り込み元の形式が正しくありません。" };
         if (!isPriceBook(book) || !book.general.some((row) => row.kind === "price") ||
             !book.cosmetics.some((row) => row.kind === "price")) {
           return { cancel: true, reason: "一般・化粧品の両方に価格行が必要です。" };
         }
       },
+      "content:beforeUnpublish": async ({ collection, actor }) => {
+        if (collection === "prices" && !isAdministrator(actor)) return { cancel: true, reason: adminOnly };
+      },
+      "content:beforeSchedule": async ({ collection }) => {
+        if (collection === "prices") return { cancel: true, reason: "価格表は確認後に管理画面から公開してください。" };
+      },
     },
     routes: {
       workbook: definePluginRoute({
         methods: ["POST"],
-        permission: "content:edit_any",
+        permission: "plugins:manage",
         request: { body: "form-data", maxBytes: 1_500_000 },
         async handler(ctx) {
           const files = ctx.input.entries.filter((part) => part.name === "workbook" && part.kind === "file");

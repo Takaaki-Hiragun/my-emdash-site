@@ -1,7 +1,7 @@
 import { DOMParser, type Document, type Element } from "@xmldom/xmldom";
 import { unzipSync, strFromU8 } from "fflate";
 import type { PriceKind } from "./model.ts";
-import { normalize, parseAmount, readRows } from "./model.ts";
+import { internalPriceText as internal, normalize, parseAmount, readRows } from "./model.ts";
 
 const sheetsNs = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const relsNs = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -81,7 +81,6 @@ export type CellReview = { row: number; cell: string; reason: string; canSetPric
 export type CellDecision = { exclude?: boolean; amount?: string; label?: string };
 const generalHeader = ["項目", "", "価格(税込)"];
 const cosmeticsHeader = ["化粧品メーカー", "商品名", "価格(税込)"];
-const internal = /院内(?:用|専用|限り)|内部用|原価|仕入[れ額値価格]*|卸値|職員用|スタッフ用|非公開|サンプル単価/;
 const footer = /^(?:[＊*注）:：\s]|上記)*(?:上記)?(?:検査・処置・処方には|商品については診察なし)/;
 const editedLabel = /[\d０-９]\s*(?:mm|㎜|個)?(?:まで)?\s*[→⇒]/i;
 
@@ -128,7 +127,7 @@ export function openWorkbook(bytes: Uint8Array, decisions: Record<number, CellDe
       }
     }
     return layoutFor(grid)
-      .filter(({ header }) => !internal.test(name) && !grid.slice(0, header).some((row) =>
+      .filter(({ header }) => !internal.test(normalize(name)) && !grid.slice(0, header).some((row) =>
         row?.some((value) => internal.test(value))))
       .map((layout) => ({ name, sheet, grid, marks, hiddenRows, ...layout }));
   });
@@ -161,7 +160,7 @@ export function openWorkbook(bytes: Uint8Array, decisions: Record<number, CellDe
     if (refs.some((ref) => marks.has(ref))) throw new Error(`${row} 行目の公開対象セルに数式またはエラーがあります。`);
     if (!group && !label && !amount) continue;
     const decision = decisions[row];
-    if (hiddenRows.has(row) || internal.test([group, label, amount].join(" ")) || decision?.exclude) {
+    if (hiddenRows.has(row) || internal.test(normalize([group, label, amount].join(" "))) || decision?.exclude) {
       // A hidden or internal heading must not supply the category for later public rows.
       if (group && !hiddenRows.has(row) && !internal.test(group)) projected[projected.length - 1] = [group];
       else if (group) throw new Error(`${row} 行目の非公開の分類見出しの範囲を特定できません。`);
