@@ -20,8 +20,6 @@ export type PriceRow = {
 export type PriceBook = Record<PriceKind, PriceRow[]>;
 export const emptyBook: PriceBook = { general: [], cosmetics: [] };
 export const catalogTitle = { general: "一般", cosmetics: "化粧品" };
-export const isPriceKind = (value: unknown): value is PriceKind =>
-  value === "general" || value === "cosmetics";
 
 export function normalize(text: string) {
   return text.normalize("NFKC").replace(/\s+/g, " ").trim();
@@ -44,37 +42,40 @@ export function parseAmount(input: string) {
 }
 
 const groupName = (value: string) => normalize(value).replace(/(?:^|\s)new!+$/i, "").trim();
-export const rowKey = (row: PriceRow) =>
-  [row.kind, groupName(row.group), normalize(row.label)].join("\u0000");
+const identityText = (value: string) => normalize(value).replace(/\s+/g, "").toLowerCase();
+const stock = /(?:[（(]\s*)?在庫分限り(?:\s*[）)])?/g;
+const labelIdentity = (row: PriceRow, kind: PriceKind) =>
+  identityText(kind === "cosmetics" ? row.label.replace(stock, "") : row.label);
+export const rowKey = (row: PriceRow, kind: PriceKind) =>
+  [row.kind, identityText(groupName(row.group)), labelIdentity(row, kind), row.unit ?? ""].join("\u0000");
 
 export function readRows(grid: string[][], kind: PriceKind): PriceRow[] {
   const header = grid[0] ?? [];
   const expected = kind === "general" ? "項目" : "化粧品メーカー";
   if (normalize(header[0] ?? "") !== expected ||
       normalize(header[1] ?? "") !== (kind === "general" ? "" : "商品名") ||
-      normalize(header[2] ?? "") !== normalize("価格（税込）") ||
-      !["", "item_id"].includes(header[3] ?? "")) {
+      normalize(header[2] ?? "") !== normalize("価格（税込）")) {
     throw new Error("公開用シートの見出しが一致しません。");
   }
 
   let group = "";
   const rows: PriceRow[] = [];
   for (let index = 1; index < grid.length; index++) {
-    const [category = "", label = "", display = "", id = ""] = grid[index];
+    const [category = "", label = "", display = ""] = grid[index];
     const sourceRow = index + 1;
     if (!category && !label && !display) continue;
     const parsed = display && parseAmount(display);
     if (display && !parsed) throw new Error(`C${sourceRow} の価格を確定してください。`);
-    if (!label || (id && !/^(general|cosmetics)-[a-z0-9-]{1,80}$/.test(id)) ||
-        (id && !id.startsWith(kind + "-"))) {
-      throw new Error(`${sourceRow} 行目の項目名またはIDを確認してください。`);
-    }
     const annotation = kind === "general" && category === "当院はDr施行です！" ? category : undefined;
     const nextGroup = groupName(category);
     if (nextGroup && !annotation) group = category.replace(/(?:^|\s)new!+$/i, "").trim() || group;
+    if (!label) {
+      if (display) throw new Error(`${sourceRow} 行目の項目名を確認してください。`);
+      continue;
+    }
     const formatted = parsed && parsed.unit ? `${parsed.amount}/${parsed.unit}` : display;
     rows.push({
-      id, sourceRow, kind: parsed ? "price" : "note", group, label, display: formatted,
+      id: "", sourceRow, kind: parsed ? "price" : "note", group, label, display: formatted,
       ...(formatted !== display ? { sourceDisplay: display } : {}), annotation, ...(parsed || {}),
     });
   }
@@ -82,29 +83,65 @@ export function readRows(grid: string[][], kind: PriceKind): PriceRow[] {
   return rows;
 }
 
-export function identifyRows(rows: PriceRow[], previous: PriceRow[], kind: PriceKind) {
-  const byId = new Map(previous.map((row) => [row.id, row]));
+export type MatchReview = { row: PriceRow; candidates: PriceRow[] };
+
+export function matchRows(rows: PriceRow[], previous: PriceRow[], kind: PriceKind, choices: Record<number, string> = {}) {
   const byKey = new Map<string, PriceRow[]>();
   for (const row of previous) {
-    const key = rowKey(row);
+    const key = rowKey(row, kind);
     byKey.set(key, [...(byKey.get(key) ?? []), row]);
   }
-  const used = new Set<string>();
-  const result = rows.map((row) => {
-    const matches = byKey.get(rowKey(row)) ?? [];
-    if (!row.id && matches.length > 1) throw new Error(`${row.sourceRow} 行目の項目IDを指定してください。`);
-    const id = row.id || matches[0]?.id || `${kind}-${crypto.randomUUID()}`;
-    if (used.has(id)) throw new Error(`項目ID ${id} が重複しています。`);
-    used.add(id);
-    const treatment = byId.get(id)?.treatment ?? treatmentForGroup(row.group);
-    return { ...row, id, treatment };
-  });
-  // A partial loss of IDs combined with a rename must not silently replace a referenced row.
-  if (rows.some((row) => !row.id && !byKey.has(rowKey(row))) &&
-      previous.some((row) => !used.has(row.id))) {
-    throw new Error("IDのない新規行と削除候補が同時にあります。既存項目のIDを確認し、新規項目には固有IDを指定してください。");
+  const keyCounts = new Map<string, number>();
+  for (const row of rows) {
+    const key = rowKey(row, kind);
+    keyCounts.set(key, (keyCounts.get(key) ?? 0) + 1);
   }
-  return result;
+  const matched = new Map<number, PriceRow>();
+  const used = new Set<string>();
+  for (const row of rows) {
+    const key = rowKey(row, kind);
+    const candidates = byKey.get(key) ?? [];
+    if (keyCounts.get(key) === 1 && candidates.length === 1) {
+      matched.set(row.sourceRow, candidates[0]);
+      used.add(candidates[0].id);
+    }
+  }
+
+  const unavailable = previous.filter((row) => !used.has(row.id));
+  const reviews: MatchReview[] = [];
+  const result: PriceRow[] = [];
+  const newlyAdded = new Set<string>();
+  for (const row of rows) {
+    const key = rowKey(row, kind);
+    let old = matched.get(row.sourceRow);
+    const choice = choices[row.sourceRow];
+    if (!old) {
+      const candidates = unavailable.filter((entry) => entry.kind === row.kind);
+      const ambiguous = candidates.length > 0 || (keyCounts.get(key) ?? 0) > 1;
+      if (ambiguous && !choice) {
+        const sameGroup = (candidate: PriceRow) => identityText(candidate.group) === identityText(row.group);
+        reviews.push({ row, candidates: [...candidates].sort((a, b) => Number(sameGroup(b)) - Number(sameGroup(a))) });
+        continue;
+      }
+      if (choice === "exclude") continue;
+      if (choice && choice !== "new") {
+        old = candidates.find((entry) => entry.id === choice);
+        if (!old || used.has(old.id)) throw new Error(`${row.sourceRow} 行目の照合先を選び直してください。`);
+        used.add(old.id);
+      } else {
+        if (newlyAdded.has(key)) throw new Error(`${row.sourceRow} 行目と同じ名称・規格の新規項目が重複しています。`);
+        newlyAdded.add(key);
+      }
+    }
+    result.push({
+      ...row,
+      id: old?.id ?? `${kind}-${crypto.randomUUID()}`,
+      label: old && identityText(old.label) === identityText(row.label) ? old.label : row.label,
+      group: old && identityText(old.group) === identityText(row.group) ? old.group : row.group,
+      treatment: old?.treatment ?? treatmentForGroup(row.group),
+    });
+  }
+  return { rows: result, reviews };
 }
 
 function core(row: PriceRow) {

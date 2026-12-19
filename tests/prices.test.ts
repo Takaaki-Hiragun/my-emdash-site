@@ -2,86 +2,104 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { strFromU8, unzipSync } from "fflate";
-import { compareRows, identifyRows, parseAmount, readRows } from "../src/plugins/prices/model.ts";
-import { openWorkbook, listSheets } from "../src/plugins/prices/workbook.ts";
+import { compareRows, matchRows, parseAmount, readRows } from "../src/plugins/prices/model.ts";
+import { openWorkbook } from "../src/plugins/prices/workbook.ts";
 import { treatments, treatmentPriceRows } from "../src/plugins/prices/treatments.ts";
 import { publicGrid, juneGrid, fixtureWorkbook } from "./price-fixtures.ts";
 
-test("公開価格96行を保持し、ID列付きExcelを再読込できる", () => {
+const counts = (delta: ReturnType<typeof compareRows>) =>
+  [delta.added.length, delta.changed.length, delta.removed.length];
+const book = (kind: "general" | "cosmetics") => matchRows(readRows(publicGrid[kind], kind), [], kind).rows;
+
+test("公開用Excelの96価格行をIDなしで照合する", () => {
   for (const kind of ["general", "cosmetics"] as const) {
-    const input = fixtureWorkbook(publicGrid[kind]);
-    assert.deepEqual(listSheets(input), ["Sheet2"]);
-    const workbook = openWorkbook(input, "Sheet2", kind);
-    const rows = identifyRows(workbook.rows, [], kind);
-    const output = workbook.withIds(rows);
-    const sheet = strFromU8(unzipSync(output)["xl/worksheets/sheet1.xml"]);
-    assert.match(sheet, /<col min="4" max="4" [^>]*hidden="1"/);
-    const reread = openWorkbook(output, "Sheet2", kind);
-    assert.deepEqual(identifyRows(reread.rows, rows, kind), rows);
-    assert.equal(rows.filter((row) => row.kind === "price").length, kind === "general" ? 62 : 34);
-    assert.deepEqual(rows.map((row) => [row.label, row.display]), publicGrid[kind].slice(1)
-      .filter((row) => row[1]).map((row) => row.slice(1)));
+    const original = openWorkbook(fixtureWorkbook(publicGrid[kind]));
+    assert.equal(original.kind, kind);
+    assert.equal(original.rows.filter((row) => row.kind === "price").length, kind === "general" ? 62 : 34);
+    assert.ok(original.rows.every((row) => row.id === ""));
+    const previous = book(kind);
+    const result = matchRows(original.rows, previous, kind);
+    assert.deepEqual(result.reviews, []);
+    assert.deepEqual(result.rows, previous);
   }
 });
 
-test("6月→7月は価格行3件の追加のみで、単価表記は差分に含めない", () => {
-  const baseline = identifyRows(readRows(juneGrid, "general"), [], "general");
-  const revised = publicGrid.general.map((row) => [...row]);
-  revised[21][2] = "1100円/回";
-  revised[22][2] = "1 mmごとに1100円";
-  revised[39][0] += " new!!";
-  const changed = compareRows(baseline, identifyRows(readRows(revised, "general"), baseline, "general"));
-  assert.equal(changed.added.length, 3);
-  assert.deepEqual(changed.changed, []);
-  assert.deepEqual(changed.removed, []);
-  assert.deepEqual(changed.added.map((row) => row.amount), [33000, 44000, 66000]);
+test("6月から7月への価格差分はボトックス注射3件の追加だけ", () => {
+  const old = matchRows(readRows(juneGrid, "general"), [], "general").rows;
+  const next = matchRows(openWorkbook(fixtureWorkbook(publicGrid.general)).rows, old, "general");
+  assert.deepEqual(next.reviews, []);
+  const diff = compareRows(old, next.rows);
+  assert.deepEqual(counts(diff), [3, 0, 0]);
+  assert.deepEqual(diff.added.map((row) => row.amount), [33000, 44000, 66000]);
 });
 
-test("安定IDで名称変更と削除を識別し、重複IDを止める", () => {
-  const baseline = identifyRows(readRows(publicGrid.general, "general"), [], "general");
-  const next = baseline.slice(1).map((row, index) => index === 0 ? { ...row, label: "再診" } : row);
-  const result = compareRows(baseline, identifyRows(next, baseline, "general"));
-  assert.equal(result.removed.length, 1);
-  assert.equal(result.changed.length, 1);
-  assert.equal(result.added.length, 0);
-  assert.throws(() => identifyRows([...next, next[0]], baseline, "general"), /重複/);
-  const untracked = [{ ...baseline[0], id: "", label: "別の項目" }, ...baseline.slice(1)];
-  assert.throws(() => identifyRows(untracked, baseline, "general"), /同時/);
-});
-
-test("適用条件・注記・無料項目を維持し、不確定額を拒否する", () => {
+test("金額変更・並べ替え・追加・削除は一意に処理し、IDを引き継ぐ", () => {
+  const old = book("general");
   const rows = readRows(publicGrid.general, "general");
-  assert.equal(rows.filter((row) => row.kind === "note").length, 5);
-  assert.ok(rows.some((row) => row.amount === 0));
-  assert.equal(parseAmount("27500（6回目以降22000）")?.repeatAmount, 22000);
-  assert.equal(parseAmount("1 mmごとに1100円")?.unit, "mm");
-  assert.equal(parseAmount("11000→16500"), null);
-  const invalid = publicGrid.general.map((row) => [...row]);
-  invalid[1][2] = "11000→16500";
-  assert.throws(() => readRows(invalid, "general"), /C2/);
-  assert.throws(() => readRows(publicGrid.cosmetics, "general"), /見出し/);
+  const reversed = matchRows([...rows].reverse(), old, "general");
+  assert.equal(reversed.reviews.length, 0);
+  assert.deepEqual(reversed.rows.map(({ id }) => id), old.map(({ id }) => id).reverse());
+  const changed = matchRows([{ ...rows[0], display: "4000", amount: 4000 }, ...rows.slice(1)], old, "general");
+  assert.deepEqual(counts(compareRows(old, changed.rows)), [0, 1, 0]);
+  assert.equal(changed.rows[0].id, old[0].id);
+  const deleted = matchRows(rows.slice(1), old, "general");
+  assert.deepEqual(counts(compareRows(old, deleted.rows)), [0, 0, 1]);
+  const added = matchRows([...rows, { ...rows[0], sourceRow: 90, label: "新しい項目" }], old, "general");
+  assert.deepEqual(counts(compareRows(old, added.rows)), [1, 0, 0]);
   for (const slug of Object.keys(treatments) as (keyof typeof treatments)[]) {
-    assert.ok(treatmentPriceRows(rows, slug).some((row) => row.kind === "price"));
+    assert.ok(treatmentPriceRows(old, slug).some((row) => row.kind === "price"));
   }
+});
+
+test("名称変更と複数候補は確認し、施術への関連付けを維持する", () => {
+  const old = book("general");
+  const rows = readRows(publicGrid.general, "general");
+  const target = old.find((row) => row.label === "全顔")!;
+  const next = rows.map((row) => row.sourceRow === target.sourceRow
+    ? { ...row, label: "顔全体" } : row);
+  const unresolved = matchRows(next, old, "general");
+  assert.equal(unresolved.reviews.length, 1);
+  assert.equal(unresolved.reviews[0].candidates[0].id, target.id);
+  const resolved = matchRows(next, old, "general", { [target.sourceRow]: target.id });
+  assert.deepEqual(counts(compareRows(old, resolved.rows)), [0, 1, 0]);
+  assert.equal(resolved.rows.find((row) => row.id === target.id)?.treatment, "photofacial");
+  const conflict = matchRows([...rows, { ...rows[0], sourceRow: 90 }], old, "general");
+  assert.equal(conflict.reviews.length, 2);
+});
+
+test("化粧品原本のE列と表外は除外し、新規注記・曖昧な金額だけ確認する", () => {
+  const sheet = [["タイトル"], [], [], ["", "化粧品メーカー", "商品名", "価格（税込）"],
+    ["", "メーカー", "化粧水", "在庫分限り13200", "院内資料"],
+    ["", "", "未知の注記", ""], ["", "", "乳液", "11000→16500"],
+    ["", "", "", "＊上記商品については診察なしで受付で購入が可能です。"],
+    ["", "未公開", "表の外の商品", "300"]];
+  const workbook = fixtureWorkbook(sheet);
+  const review = openWorkbook(workbook);
+  assert.deepEqual(review.reviews.map(({ cell, canSetPrice }) => [cell, canSetPrice]), [["C6", false], ["D7", true]]);
+  const resolved = openWorkbook(workbook, { 6: { exclude: true }, 7: { amount: "16500" } });
+  assert.deepEqual(resolved.rows.map(({ label, amount }) => [label, amount]), [
+    ["化粧水 在庫分限り", 13200], ["乳液", 16500],
+  ]);
+  assert.throws(() => openWorkbook(fixtureWorkbook([["院内専用"], ...sheet.slice(1)])), /特定できません/);
+  assert.equal(parseAmount("0")?.amount, 0);
+  assert.equal(parseAmount("27500（6回目以降22000）")?.repeatAmount, 22000);
 });
 
 const source = process.env.CLINIC_PRICE_WORKBOOKS;
-test("実ファイルで現行公開版と旧版差分を照合する", { skip: !source }, () => {
-  const load = (filename: string, sheet: string, kind: "general" | "cosmetics") =>
-    openWorkbook(readFileSync(join(source!, filename)), sheet, kind);
-  const june = load("自費診療分価格（202606)一般_hp.xlsx", "Sheet3", "general");
-  const july = load("自費診療分価格（202607)一般.xlsx", "Sheet2", "general");
-  assert.deepEqual(july.rows.map(({ label, display }) => [label, display]),
-    readRows(publicGrid.general, "general").map(({ label, display }) => [label, display]));
-  const oldRows = identifyRows(june.rows, [], "general");
-  const actual = compareRows(oldRows, identifyRows(july.rows, oldRows, "general"));
-  assert.deepEqual([actual.added.length, actual.changed.length, actual.removed.length], [3, 0, 0]);
-  const pairs = [
-    ["general", load("自費診療分価格（202607)一般_hp.xlsx", "Sheet2", "general")],
-    ["cosmetics", load("自費診療分価格（202603）化粧_hp2.xlsx", "Sheet2", "cosmetics")],
-  ] as const;
-  for (const [kind, workbook] of pairs) {
-    assert.deepEqual(workbook.rows, readRows(publicGrid[kind], kind));
+test("実際の原本で96項目を照合し、6月原本の改定メモを検出する", { skip: !source }, () => {
+  const load = (name: string) => openWorkbook(readFileSync(join(source!, name)));
+  const july = load("自費診療分価格（202607)一般.xlsx");
+  const cosmetics = load("自費診療分価格（202603）化粧品.xlsx");
+  for (const [kind, original, count] of [["general", july, 62], ["cosmetics", cosmetics, 34]] as const) {
+    assert.deepEqual(original.reviews, []);
+    const old = book(kind);
+    const imported = matchRows(original.rows, old, kind);
+    assert.deepEqual(imported.reviews, []);
+    assert.equal(imported.rows.filter((row) => row.kind === "price").length, count);
+    assert.deepEqual(counts(compareRows(old, imported.rows)), [0, 0, 0]);
   }
+  const june = load("自費診療分価格（202606)一般.xlsx");
+  assert.ok(june.reviews.some((row) => row.cell === "D18" && row.canSetPrice && row.canSetLabel));
+  const old = matchRows(load("自費診療分価格（202606)一般_hp.xlsx").rows, [], "general").rows;
+  assert.deepEqual(counts(compareRows(old, matchRows(july.rows, old, "general").rows)), [3, 0, 0]);
 });

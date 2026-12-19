@@ -1,7 +1,7 @@
-import { DOMParser, XMLSerializer, type Document, type Element } from "@xmldom/xmldom";
-import { unzipSync, zipSync, strFromU8, strToU8 } from "fflate";
-import type { PriceKind, PriceRow } from "./model.ts";
-import { readRows } from "./model.ts";
+import { DOMParser, type Document, type Element } from "@xmldom/xmldom";
+import { unzipSync, strFromU8 } from "fflate";
+import type { PriceKind } from "./model.ts";
+import { normalize, parseAmount, readRows } from "./model.ts";
 
 const sheetsNs = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const relsNs = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -68,108 +68,127 @@ function sheets(parts: Record<string, Uint8Array>) {
   });
 }
 
-export function listSheets(bytes: Uint8Array) {
-  return sheets(readArchive(bytes)).map(({ name }) => name);
+const publicNotes = new Set([
+  "別途テープ代がかかります。",
+  "＊別途シール代、軟膏代がかかります。",
+  "＊ウイルス性疣贅については当院で別の治療を複数試したが難治で部位が限局している場合のみ行います。",
+  "（2部位以上の場合には10％offとしています。）",
+  "（腋窩以外の医療脱毛は行っていません。）",
+].map(normalize));
+
+type Layout = { kind: PriceKind; column: number; header: number; profile: "public" | "original" };
+export type CellReview = { row: number; cell: string; reason: string; canSetPrice: boolean; canSetLabel: boolean; label?: string; originalPrice?: string };
+export type CellDecision = { exclude?: boolean; amount?: string; label?: string };
+const generalHeader = ["項目", "", "価格(税込)"];
+const cosmeticsHeader = ["化粧品メーカー", "商品名", "価格(税込)"];
+const internal = /院内(?:用|専用|限り)|内部用|原価|仕入[れ額値価格]*|卸値|職員用|スタッフ用|非公開|サンプル単価/;
+const footer = /^(?:[＊*注）:：\s]|上記)*(?:上記)?(?:検査・処置・処方には|商品については診察なし)/;
+const editedLabel = /[\d０-９]\s*(?:mm|㎜|個)?(?:まで)?\s*[→⇒]/i;
+
+function layoutFor(grid: string[][]): Layout[] {
+  return ([["public", 0, 0], ["original", 1, 3]] as const).flatMap(([profile, column, header]) => {
+    const cells = Array.from({ length: 3 }, (_, index) => normalize(grid[header]?.[column + index] ?? ""));
+    const key = JSON.stringify(cells);
+    const kind = key === JSON.stringify(generalHeader) ? "general" :
+      key === JSON.stringify(cosmeticsHeader) ? "cosmetics" : null;
+    return kind ? [{ kind, column, header, profile }] : [];
+  });
 }
 
-export function openWorkbook(bytes: Uint8Array, sheet: string, kind: PriceKind) {
+export function openWorkbook(bytes: Uint8Array, decisions: Record<number, CellDecision> = {}) {
   const parts = readArchive(bytes);
-  const selected = sheets(parts).find(({ name }) => name === sheet);
-  if (!selected) throw new Error("表示されている公開用シートを選択してください。");
-  const doc = xml(parts[selected.path]);
-  if (nodes(doc, "mergeCell").length) throw new Error("結合セルのない公開用シートを選択してください。");
   const strings = parts["xl/sharedStrings.xml"]
     ? nodes(xml(parts["xl/sharedStrings.xml"]), "si").map(richText) : [];
-  const grid: string[][] = [];
-  const sourceRows = new Map<number, Element>();
-  for (const row of nodes(doc, "row")) {
-    const index = Number(row.getAttribute("r"));
-    if (!Number.isSafeInteger(index) || index < 1 || index > 301 || sourceRows.has(index)) {
-      throw new Error("公開用シートの行範囲を確認してください（最大300行）。");
-    }
-    sourceRows.set(index, row);
-    grid[index - 1] = [];
-    for (const cell of nodes(row, "c")) {
-      const at = /^[A-D]([1-9]\d*)$/.exec(cell.getAttribute("r") ?? "");
-      const ref = cell.getAttribute("r") ?? "";
-      if (!at) {
-        if (nodes(cell, "v").length || nodes(cell, "is").length || nodes(cell, "f").length)
-          throw new Error(`${ref} に公開用の列範囲外のデータがあります。`);
-        continue;
-      }
-      if (Number(at[1]) !== index || nodes(cell, "f").length || cell.getAttribute("t") === "e") {
-        throw new Error(`${ref} に数式、セルエラー、または不正なセル参照があります。`);
-      }
-      const value = nodes(cell, "v")[0]?.textContent ?? "";
-      const type = cell.getAttribute("t");
-      const content = type === "s" ? strings[Number(value)] :
-        type === "inlineStr" ? (nodes(cell, "is")[0] ? richText(nodes(cell, "is")[0]) : "") : value;
-      if (typeof content !== "string" || content.length > 1000) throw new Error(`${ref} の内容を確認してください。`);
-      grid[index - 1][ref.charCodeAt(0) - 65] = content.trim();
-    }
-    if ((row.getAttribute("hidden") === "1" || row.getAttribute("hidden") === "true") &&
-        grid[index - 1].some(Boolean)) throw new Error(`${index} 行目が非表示です。公開対象を確認してください。`);
-  }
-  const populated = Array.from({ length: grid.length }, (_, index) => grid[index] ?? []);
-  const rows = readRows(populated, kind);
 
-  return {
-    rows,
-    withIds(identified: PriceRow[]) {
-      const worksheet = doc.documentElement!;
-      const sheetData = nodes(doc, "sheetData")[0];
-      let cols = nodes(doc, "cols")[0];
-      if (!cols) {
-        cols = doc.createElementNS(sheetsNs, "cols");
-        worksheet.insertBefore(cols, sheetData);
+  const candidates = sheets(parts).flatMap(({ name, path }) => {
+    const sheet = xml(parts[path]);
+    const grid: string[][] = [];
+    const marks = new Map<string, string>();
+    const hiddenRows = new Set<number>();
+    for (const row of nodes(sheet, "row")) {
+      const index = Number(row.getAttribute("r"));
+      if (!Number.isSafeInteger(index) || index < 1 || index > 600 || grid[index - 1]) {
+        throw new Error("Excelの行範囲を確認してください（最大600行目）。");
       }
-      let idColumn = nodes(cols, "col").find((node) => node.getAttribute("min") === "4" && node.getAttribute("max") === "4");
-      if (!idColumn) {
-        const covering = nodes(cols, "col").find((node) =>
-          Number(node.getAttribute("min")) <= 4 && Number(node.getAttribute("max")) >= 4);
-        idColumn = doc.createElementNS(sheetsNs, "col");
-        if (covering) {
-          const min = Number(covering.getAttribute("min"));
-          const max = Number(covering.getAttribute("max"));
-          if (min < 4) {
-            const before = covering.cloneNode(true) as Element;
-            before.setAttribute("max", "3");
-            cols.insertBefore(before, covering);
-          }
-          cols.insertBefore(idColumn, covering);
-          if (max > 4) covering.setAttribute("min", "5");
-          else cols.removeChild(covering);
-        } else {
-          cols.insertBefore(idColumn, nodes(cols, "col").find((node) => Number(node.getAttribute("min")) > 4) ?? null);
+      grid[index - 1] = [];
+      if (["1", "true"].includes(row.getAttribute("hidden") ?? "")) hiddenRows.add(index);
+      for (const cell of nodes(row, "c")) {
+        const ref = cell.getAttribute("r") ?? "";
+        if (!/^[A-D]\d+$/.test(ref)) continue;
+        if (Number(ref.slice(1)) !== index || nodes(cell, "f").length || cell.getAttribute("t") === "e") {
+          marks.set(ref, "数式またはセルエラー");
+          continue;
         }
-        idColumn.setAttribute("min", "4");
-        idColumn.setAttribute("max", "4");
-        idColumn.setAttribute("width", "14");
+        const value = nodes(cell, "v")[0]?.textContent ?? "";
+        const type = cell.getAttribute("t");
+        const content = type === "s" ? strings[Number(value)] :
+          type === "inlineStr" ? (nodes(cell, "is")[0] ? richText(nodes(cell, "is")[0]) : "") : value;
+        if (typeof content !== "string" || content.length > 1000) throw new Error(`${ref} の内容を確認してください。`);
+        grid[index - 1][ref.charCodeAt(0) - 65] = content.trim();
       }
-      idColumn.setAttribute("hidden", "1");
-      const dimension = nodes(doc, "dimension")[0];
-      const ref = dimension?.getAttribute("ref") ?? "";
-      if (/^A1:[A-C]\d+$/.test(ref)) dimension.setAttribute("ref", ref.replace(/:[A-C]/, ":D"));
-
-      const ids = new Map([[1, "item_id"], ...identified.map((row): [number, string] => [row.sourceRow, row.id])]);
-      for (const [number, row] of sourceRows) {
-        const address = `D${number}`;
-        const existing = nodes(row, "c").find((c) => c.getAttribute("r") === address);
-        if (existing) row.removeChild(existing);
-        const id = ids.get(number);
-        if (!id) continue;
-        const cell = doc.createElementNS(sheetsNs, "c");
-        cell.setAttribute("r", address);
-        cell.setAttribute("t", "inlineStr");
-        const is = doc.createElementNS(sheetsNs, "is");
-        const t = doc.createElementNS(sheetsNs, "t");
-        t.appendChild(doc.createTextNode(id));
-        is.appendChild(t);
-        cell.appendChild(is);
-        row.insertBefore(cell, nodes(row, "c").find((c) => !/^[A-D]\d+$/.test(c.getAttribute("r") ?? "")) ?? null);
-      }
-      parts[selected.path] = strToU8(new XMLSerializer().serializeToString(doc));
-      return zipSync(parts);
-    },
-  };
+    }
+    return layoutFor(grid)
+      .filter(({ header }) => !internal.test(name) && !grid.slice(0, header).some((row) =>
+        row?.some((value) => internal.test(value))))
+      .map((layout) => ({ name, sheet, grid, marks, hiddenRows, ...layout }));
+  });
+  const flatGeneral = candidates.filter(({ kind, profile }) => kind === "general" && profile === "public");
+  const selected = candidates.filter(({ kind, profile }) =>
+    kind !== "general" || profile === "public" || !flatGeneral.length);
+  if (selected.length !== 1) {
+    throw new Error("公開用の価格表を1件に特定できません。一般または化粧品のExcelを選択してください。");
+  }
+  const { kind, column, header, profile, grid, marks, hiddenRows, sheet, name } = selected[0];
+  if (hiddenRows.has(header + 1) || nodes(sheet, "col").some((col) =>
+    ["1", "true"].includes(col.getAttribute("hidden") ?? "") &&
+    Number(col.getAttribute("min")) <= column + 3 && Number(col.getAttribute("max")) >= column + 1)) {
+    throw new Error("公開用の列または見出し行が非表示です。");
+  }
+  const reviews: CellReview[] = [];
+  const projected = [kind === "general" ? generalHeader : cosmeticsHeader];
+  let reachedFooter = false;
+  for (let index = header + 1; index < grid.length; index++) {
+    const row = index + 1;
+    const original = grid[index] ?? [];
+    let [group, label, amount] = Array.from({ length: 3 }, (_, c) => original[c + column] ?? "");
+    projected.push([]);
+    if (reachedFooter) continue;
+    if (profile === "original" && footer.test(normalize(label || amount))) {
+      reachedFooter = true;
+      continue;
+    }
+    const refs = Array.from({ length: 3 }, (_, c) => String.fromCharCode(65 + c + column) + row);
+    if (refs.some((ref) => marks.has(ref))) throw new Error(`${row} 行目の公開対象セルに数式またはエラーがあります。`);
+    if (!group && !label && !amount) continue;
+    const decision = decisions[row];
+    if (hiddenRows.has(row) || internal.test([group, label, amount].join(" ")) || decision?.exclude) {
+      // A hidden or internal heading must not supply the category for later public rows.
+      if (group && !hiddenRows.has(row) && !internal.test(group)) projected[projected.length - 1] = [group];
+      else if (group) throw new Error(`${row} 行目の非公開の分類見出しの範囲を特定できません。`);
+      continue;
+    }
+    if (kind === "cosmetics" && /^(?:[（(]\s*)?在庫分限り/.test(amount)) {
+      amount = amount.replace(/^(?:[（(]\s*)?在庫分限り(?:\s*[）)])?\s*/, "");
+      if (!label.includes("在庫分限り")) label += " 在庫分限り";
+    }
+    const canSetLabel = editedLabel.test(label);
+    const canSetPrice = Boolean(amount && !parseAmount(amount));
+    const unknownNote = !amount && Boolean(label) && !publicNotes.has(normalize(label));
+    if (unknownNote || !label && amount) {
+      reviews.push({ row, cell: refs[1], reason: "公開済みの注記に一致しないため、この行を公開対象外にできます。", canSetPrice: false, canSetLabel: false });
+      continue;
+    }
+    if ((canSetPrice && !parseAmount(decision?.amount ?? "")) ||
+        (canSetLabel && (!decision?.label?.trim() || internal.test(decision.label) || editedLabel.test(decision.label)))) {
+      reviews.push({ row, cell: canSetPrice ? refs[2] : refs[1],
+        reason: "改定メモを含みます。公開する値を入力するか、行を除外してください。",
+        canSetPrice, canSetLabel, label, originalPrice: amount });
+      continue;
+    }
+    projected[projected.length - 1] = [group, canSetLabel ? decision!.label!.trim() : label,
+      canSetPrice ? decision!.amount! : amount];
+  }
+  if (reviews.length) return { kind, name, reviews, rows: [] };
+  const rows = readRows(projected, kind).map((row) => ({ ...row, sourceRow: row.sourceRow + header }));
+  return { kind, name, reviews, rows };
 }
