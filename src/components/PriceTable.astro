@@ -10,7 +10,7 @@ const groups = groupPriceRows(rows, id);
   <div class="price-table-scroll" tabindex="0" role="region" aria-labelledby={id}>
     <table aria-labelledby={id}>
       <colgroup><col class="item-column" /><col class="amount-column" /></colgroup>
-      <thead><tr><th scope="col">項目</th><th class="price-amount" scope="col">価格（税込・円）</th></tr></thead>
+      <thead><tr><th scope="col">項目</th><th class="price-amount" scope="col">価格<span class="price-tax">（税込・円）</span></th></tr></thead>
       {groups.map((group) => (
         <tbody>
           {group.name && <tr id={group.id} class="price-group"><th scope="rowgroup" colspan="2">{group.name}</th></tr>}
@@ -18,7 +18,17 @@ const groups = groupPriceRows(rows, id);
             <tr class="price-note"><td colspan="2">{row.label}</td></tr> :
             <tr data-price-id={row.id}>
               <th class="price-item" scope="row">{row.label}{row.annotation && <span class="annotation">{row.annotation}</span>}</th>
-              <td class="price-amount">{formatPriceDisplay(row.display)}</td>
+              <td class="price-amount">
+                {row.amount !== undefined && row.repeatAmount !== undefined ? (
+                  <>
+                    <span class="price-desktop">{formatPriceDisplay(row.display)}</span>
+                    <span class="price-mobile">
+                      <span class="price-yen">{formatPriceDisplay(String(row.amount))}円</span>
+                      <span class="price-repeat"><span>6回目以降</span> <span class="price-yen">{formatPriceDisplay(String(row.repeatAmount))}円</span></span>
+                    </span>
+                  </>
+                ) : formatPriceDisplay(row.display)}
+              </td>
             </tr>
           )}
         </tbody>
@@ -41,5 +51,14 @@ const groups = groupPriceRows(rows, id);
   .price-group th { background: var(--color-fill); font-weight: 700; }
   .price-note { color: var(--color-text-secondary); }
   .annotation { display: block; font-size: 0.875em; margin-block-start: 0.25em; }
-  @media (max-width: 480px) { .amount-column { width: 36%; } th, td { padding-inline: 0.25rem; } }
+  .price-mobile { display: none; }
+  @media (max-width: 480px) {
+    .amount-column { width: 36%; }
+    th, td { padding-inline: 0.25rem; }
+    .price-desktop { display: none; }
+    .price-tax, .price-mobile, .price-repeat { display: block; }
+    .price-tax, .price-repeat { font-size: 0.875em; }
+    .price-repeat { line-height: 1.35; margin-block-start: 0.2rem; }
+    .price-repeat span, .price-yen { display: inline-block; white-space: nowrap; }
+  }
 </style>
