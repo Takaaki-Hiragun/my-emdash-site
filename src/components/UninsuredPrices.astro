@@ -13,8 +13,8 @@ if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
 const book = isPriceBook(entry?.data.book) ? entry.data.book : null;
 const rows = book && treatment ? treatmentPriceRows(book.general, treatment) : [];
 const sections = book && !treatment ? [
-  { id: "general-price", title: "診察・文書・処方など", groups: groupPriceRows(book.general, "general-price") },
-  { id: "cosmetics-price", title: "化粧品など", groups: groupPriceRows(book.cosmetics, "cosmetics-price") },
+  { id: "general-price", title: "診察・文書・処方など", shortTitle: "一般", groups: groupPriceRows(book.general, "general-price") },
+  { id: "cosmetics-price", title: "化粧品など", shortTitle: "化粧品", groups: groupPriceRows(book.cosmetics, "cosmetics-price") },
 ] : [];
 ---
 {book && (treatment ? (rows.length > 0 &&
@@ -22,8 +22,13 @@ const sections = book && !treatment ? [
 ) : (
   <>
     <nav class="price-nav" aria-label="価格表の分類">
+      <div class="price-nav-mobile">
+        {sections.map(({ id, shortTitle }) => (
+          <a class="price-nav-title" href={`#${id}`}>{shortTitle}</a>
+        ))}
+      </div>
       {sections.map((section) => (
-        <div>
+        <div class="price-nav-desktop">
           <a class="price-nav-title" href={`#${section.id}`}>{section.title}</a>
           <ul>
             {section.groups.filter(({ name }) => name).map(({ id, name }) => (
@@ -32,6 +37,19 @@ const sections = book && !treatment ? [
           </ul>
         </div>
       ))}
+      <details class="price-nav-details">
+        <summary>個別の分類</summary>
+        {sections.map(({ shortTitle, groups }) => (
+          <div class="price-nav-group">
+            <strong>{shortTitle}</strong>
+            <ul>
+              {groups.filter(({ name }) => name).map(({ id, name }) => (
+                <li><a href={`#${id}`}>{name}</a></li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </details>
     </nav>
     <PriceTable id="general-price" title="診察・文書・処方など" rows={book.general} />
     <p>検査・処置・処方には、別途自費の初診料または再診料がかかります。</p>
@@ -47,4 +65,14 @@ const sections = book && !treatment ? [
   ul { display: flex; flex-wrap: wrap; gap: 0.15rem 1rem; padding: 0; margin: 0.4rem 0 0; list-style: none; }
   li { margin: 0; }
   a { display: inline-block; padding-block: 0.2rem; overflow-wrap: anywhere; text-underline-offset: 0.2em; }
+  .price-nav-mobile, .price-nav-details { display: none; }
+  @media (max-width: 480px) {
+    .price-nav { gap: 0.25rem; }
+    .price-nav-desktop { display: none; }
+    .price-nav-mobile { display: flex; gap: 1.25rem; }
+    .price-nav-mobile a { padding-block: 0.4rem; }
+    .price-nav-details { display: block; }
+    .price-nav-details summary { padding-block: 0.5rem; cursor: pointer; }
+    .price-nav-group { margin-block-start: 0.65rem; }
+  }
 </style>

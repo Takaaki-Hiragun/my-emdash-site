@@ -32,27 +32,46 @@ async function priceCounts(general: number) {
   const visitor = await browser.newContext({ viewport: { width: 320, height: 720 }, isMobile: true, hasTouch: true });
   try {
     const publicPage = await visitor.newPage();
+    const navigation = publicPage.getByRole("navigation", { name: "価格表の分類" });
+    const fullFace = publicPage.getByRole("rowheader", { name: "全顔", exact: true }).locator("..");
     assert.equal((await publicPage.goto(origin + "/uninsured/price-list/"))?.status(), 200);
     assert.equal(await publicPage.locator("#general-price + div tr[data-price-id]").count(), general);
     assert.equal(await publicPage.locator("#cosmetics-price + div tr[data-price-id]").count(), 34);
     if (general === 62) {
+      await publicPage.setViewportSize({ width: 1280, height: 850 });
       for (const kind of ["general", "cosmetics"] as const) {
-        const amounts = await publicPage.locator(`#${kind}-price + div tr[data-price-id] td`).allTextContents();
+        const amounts = await publicPage.locator(`#${kind}-price + div tr[data-price-id] td`).allInnerTexts();
         assert.deepEqual(amounts, publicGrid[kind].slice(1).filter((row) => row[2]).map((row) => formatPriceDisplay(row[2])));
+      }
+      assert.equal(await navigation.getByRole("link", { name: "フォトフェイシャル", exact: true }).count(), 1);
+      assert.equal(await navigation.getByText("個別の分類", { exact: true }).isVisible(), false);
+      assert.equal(await publicPage.locator(".price-tax").first().evaluate((node) => getComputedStyle(node).display), "inline");
+      for (const width of [430, 390, 320]) {
+        await publicPage.setViewportSize({ width, height: 720 });
+        assert.equal(await fullFace.locator(".price-mobile").isVisible(), true);
+        assert.equal(await fullFace.locator(".price-desktop").isVisible(), false);
+        assert.deepEqual(await fullFace.locator(".price-yen:visible").allInnerTexts(), ["27,500円", "22,000円"]);
+        assert.equal(await publicPage.locator(".price-tax").first().evaluate((node) => getComputedStyle(node).display), "block");
+        assert.equal(await publicPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth &&
+          [...document.querySelectorAll(".price-table-scroll")].every((table) => table.scrollWidth <= table.clientWidth)), true);
       }
     }
     assert.equal(await publicPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
-    assert.equal(await publicPage.getByRole("columnheader", { name: "価格（税込・円）" }).count(), 2);
+    assert.equal(await publicPage.getByRole("columnheader", { name: /価格\s*（税込・円）/ }).count(), 2);
     const display = await publicPage.locator("tr[data-price-id]").first().evaluate((row) => ({
       alignment: getComputedStyle(row.querySelector("td")!).textAlign,
       weight: getComputedStyle(row.querySelector("th")!).fontWeight,
     }));
     assert.deepEqual(display, { alignment: "right", weight: "400" });
     assert.equal(await publicPage.locator(".price-group th").first().evaluate((node) => getComputedStyle(node).fontWeight), "700");
-    const targets = await publicPage.getByRole("navigation", { name: "価格表の分類" }).getByRole("link")
+    assert.deepEqual(await navigation.getByRole("link").allInnerTexts(), ["一般", "化粧品"]);
+    await navigation.getByRole("link", { name: "化粧品", exact: true }).click();
+    assert.equal(new URL(publicPage.url()).hash, "#cosmetics-price");
+    await navigation.getByText("個別の分類", { exact: true }).press("Enter");
+    const targets = await navigation.getByRole("link")
       .evaluateAll((links) => links.map((link) => document.getElementById(link.getAttribute("href")!.slice(1))?.id));
     assert.ok(targets.length > 10 && targets.every(Boolean));
-    await publicPage.getByRole("navigation", { name: "価格表の分類" }).getByRole("link", { name: "フォトフェイシャル", exact: true }).click();
+    await navigation.getByRole("link", { name: "フォトフェイシャル", exact: true }).click();
     assert.match(new URL(publicPage.url()).hash, /^#general-price-group-/);
     const price = await publicPage.locator("#general-price + div tr[data-price-id]").filter({
       has: publicPage.getByRole("rowheader", { name: "全顔", exact: true }),
@@ -61,7 +80,15 @@ async function priceCounts(general: number) {
     for (const [slug, count] of [["photofacial", 9], ["qsw-ruby", 4], ["correction-incurvated-nails", 5]] as const) {
       assert.equal((await publicPage.goto(origin + "/uninsured/" + slug + "/"))?.status(), 200);
       assert.equal(await publicPage.locator("tr[data-price-id]").count(), count);
-      if (slug === "photofacial") assert.equal(await publicPage.locator(`tr[data-price-id="${price}"]`).count(), 1);
+      if (slug === "photofacial") {
+        const linked = publicPage.locator(`tr[data-price-id="${price}"]`);
+        assert.deepEqual(await linked.locator(".price-yen:visible").allInnerTexts(), ["27,500円", "22,000円"]);
+        if (general === 62) {
+          await publicPage.setViewportSize({ width: 1280, height: 850 });
+          assert.equal(await linked.locator("td").innerText(), "27,500（6回目以降22,000）");
+          await publicPage.setViewportSize({ width: 320, height: 720 });
+        }
+      }
       assert.equal(await publicPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
     }
   } finally {
