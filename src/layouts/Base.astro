@@ -8,6 +8,7 @@ import {
 import { createPublicPageContext } from "emdash/page";
 import LiveSearch from "emdash/ui/search";
 import { Font } from "astro:assets";
+import { clinicPages, getPublishedClinicPage, siteNavigationHref } from "../utils/clinic-pages";
 import { getSiteLocale } from "../utils/locale";
 import { resolveBlogSiteIdentity } from "../utils/site-identity";
 import "../styles/tokens.css";
@@ -41,14 +42,18 @@ const {
 	author,
 	content,
 } = Astro.props;
-const [settingsResult, menuResult] = await Promise.all([
+const [settingsResult, menuResult, facilityStandards] = await Promise.all([
 	getSiteSettingsWithCacheHint(),
 	getMenuWithCacheHint("primary"),
+	getPublishedClinicPage(Astro, "facility-standards"),
 ]);
 if (Astro.cache?.enabled) {
 	Astro.cache.set(settingsResult.cacheHint);
 	Astro.cache.set(menuResult.cacheHint);
+	Astro.cache.set(facilityStandards.error ? false : facilityStandards.cacheHint);
 }
+const facilityStandardsPath = clinicPages["facility-standards"].path;
+const showFacilityStandards = facilityStandards.entry?.data.status === "published" && !facilityStandards.isPreview;
 
 const { siteTitle, siteLogo } = resolveBlogSiteIdentity(
 	settingsResult.data,
@@ -60,19 +65,10 @@ const titleIncludesSiteName =
 const fullTitle = titleIncludesSiteName ? title : `${title} — ${siteTitle}`;
 
 const menu = menuResult.data;
-const menuItems = (menu?.items ?? []).map((item) =>
-	item.url === "https://hiragun-clinic.com/skin-diseases/"
-		? { ...item, url: "/pages/skin-diseases" }
-		: item,
-);
-const headerMenuItems = menuItems.map((item) => {
-	if (item.url === "https://hiragun-clinic.com/clinic-overview/") {
-		return { ...item, url: "/pages/clinic-overview" };
-	}
-	if (item.url === "https://hiragun-clinic.com/staffblog/") {
-		return { ...item, url: "/staffblog/" };
-	}
-	return item;
+const japaneseMenuLabels = new Map([["/|Home", "ホーム"], ["/pages/about|About", "当院について"], ["/posts|Posts", "ブログ"]]);
+const menuItems = (menu?.items ?? []).map((item) => {
+	const label = japaneseMenuLabels.get(`${item.url}|${item.label}`);
+	return { ...item, label: label ?? item.label, url: siteNavigationHref(item.url) };
 });
 
 // Build public page context for plugin contributions
@@ -151,7 +147,7 @@ const year = new Date().getFullYear();
 	</head>
 	<body>
 		<EmDashBodyStart page={pageCtx} />
-		<a href="#main" class="skip-link">Skip to content</a>
+		<a href="#main" class="skip-link">本文へ移動</a>
 		<header class="site-header">
 			<div class="frame site-header__inner">
 				<a href="/" class="brand">
@@ -175,10 +171,10 @@ const year = new Date().getFullYear();
 					}
 				</a>
 				{
-					headerMenuItems.length > 0 && (
-						<nav class="site-nav" aria-label="Main">
+					menuItems.length > 0 && (
+						<nav class="site-nav" aria-label="メインメニュー">
 							<ul>
-								{headerMenuItems.map((item) => (
+								{menuItems.map((item) => (
 									<li>
 										<a
 											href={item.url}
@@ -203,7 +199,7 @@ const year = new Date().getFullYear();
   <summary>☰ メニュー</summary>
   <nav aria-label="スマートフォン用メニュー">
     <ul>
-      {headerMenuItems.map((item) => (
+      {menuItems.map((item) => (
         <li>
           <a
             href={item.url}
@@ -235,7 +231,7 @@ const year = new Date().getFullYear();
     					<span>電話</span>
     					<strong>082-502-8010</strong>
 					</a>
-					<div class="site-search" role="search" aria-label="Site">
+					<div class="site-search" role="search" aria-label="サイト内検索">
 						<svg
 							class="site-search__icon"
 							viewBox="0 0 24 24"
@@ -249,7 +245,7 @@ const year = new Date().getFullYear();
 							></path></svg
 						>
 						<LiveSearch
-							placeholder="Search"
+							placeholder="サイト内検索"
 							class="site-search__field"
 							inputClass="site-search-input"
 							resultsClass="site-search-results"
@@ -263,7 +259,7 @@ const year = new Date().getFullYear();
 					<a
 						href="/search"
 						class="icon-btn site-search-link"
-						aria-label="Search"
+						aria-label="検索"
 					>
 						<svg
 							viewBox="0 0 24 24"
@@ -338,7 +334,7 @@ const year = new Date().getFullYear();
 					</div>
 				</div>
 				{
-					menuItems.length > 0 && (
+					(menuItems.length > 0 || showFacilityStandards) && (
 						<nav aria-label="フッターメニュー">
 							<ul class="site-footer__links">
 								{menuItems.map((item) => (
@@ -356,6 +352,13 @@ const year = new Date().getFullYear();
 										</a>
 									</li>
 								))}
+								{showFacilityStandards && (
+									<li>
+										<a href={facilityStandardsPath} aria-current={navCurrent(facilityStandardsPath)}>
+											施設基準等に係る掲示
+										</a>
+									</li>
+								)}
 							</ul>
 						</nav>
 					)
@@ -366,12 +369,12 @@ const year = new Date().getFullYear();
 					<p class="site-footer__meta">
 						{`© ${year} ${clinicName}`}
 					</p>
-					<div class="theme-switcher" role="group" aria-label="Color theme">
+					<div class="theme-switcher" role="group" aria-label="表示テーマ">
 						<button
 							type="button"
 							class="theme-btn"
 							data-theme="light"
-							aria-label="Light"
+							aria-label="ライト"
 						>
 							<svg
 								viewBox="0 0 24 24"
@@ -390,7 +393,7 @@ const year = new Date().getFullYear();
 							type="button"
 							class="theme-btn"
 							data-theme="dark"
-							aria-label="Dark"
+							aria-label="ダーク"
 						>
 							<svg
 								viewBox="0 0 24 24"
@@ -409,7 +412,7 @@ const year = new Date().getFullYear();
 							type="button"
 							class="theme-btn"
 							data-theme="system"
-							aria-label="System"
+							aria-label="端末の設定に合わせる"
 						>
 							<svg
 								viewBox="0 0 24 24"

@@ -1,0 +1,96 @@
+---
+import { getSeoMeta, getSiteSettings } from "emdash";
+import { PortableText } from "emdash/ui";
+import Base from "../layouts/Base.astro";
+import {
+	clinicOrigin,
+	clinicPages,
+	rewriteClinicContentLinks,
+	type ClinicPageResult,
+} from "../utils/clinic-pages";
+import { resolveBlogSiteIdentity } from "../utils/site-identity";
+import PageArticle from "./PageArticle.astro";
+
+type Props = ClinicPageResult;
+const { entry, slug, isPreview } = Astro.props;
+const isPatientGuide = slug === "for-patients";
+const isInsurance = slug === "insurance";
+const compactImages = isPatientGuide || slug === "uninsured";
+const { siteTitle } = resolveBlogSiteIdentity(await getSiteSettings());
+const seo = getSeoMeta(entry, { siteTitle, siteUrl: clinicOrigin, path: clinicPages[slug].path });
+const content = await rewriteClinicContentLinks(Astro, entry.data.content ?? [], {
+	includeDraftLinks: isPreview && !isInsurance,
+	fromMigratedPage: !compactImages && !isInsurance,
+});
+
+const bookingLabel = "Web予約はこちら";
+const nextSectionIndex = isPatientGuide
+	? content.findIndex((block, index) => index > 0 && block._type === "block" && block.style === "h2")
+	: -1;
+const introEnd = nextSectionIndex === -1 ? content.length : nextSectionIndex;
+
+// Use the existing EmDash link so both booking links can be updated together.
+const bookingHref = isPatientGuide
+	? content.flatMap((block) => {
+		if (block._type !== "block" || !Array.isArray(block.children) || !Array.isArray(block.markDefs)) {
+			return [];
+		}
+		const linkText = block.children.find((child) => child.text === bookingLabel);
+		return block.markDefs.filter((mark) =>
+			mark._type === "link" &&
+			Array.isArray(linkText?.marks) &&
+			linkText.marks.includes(mark._key) &&
+			typeof mark.href === "string" && /^https:\/\//i.test(mark.href),
+		);
+	})[0]?.href ?? "https://hiragun-clinic.mdja.jp"
+	: undefined;
+---
+
+<Base
+	title={seo.title}
+	pageTitle={seo.ogTitle}
+	description={seo.description}
+	image={seo.ogImage}
+	canonical={seo.canonical}
+	robots={isPreview ? "noindex, nofollow" : seo.robots}
+	content={{ collection: "pages", id: entry.data.id, slug }}
+>
+	<PageArticle title={entry.data.title} titleAttributes={entry.edit.title} bodyAttributes={entry.edit.content} singleColumn compactImages={compactImages}>
+		{isPreview && <p slot="preview" class="preview" role="status">下書きプレビュー</p>}
+		{bookingHref ? (
+			<>
+				<PortableText value={content.slice(0, introEnd)} />
+				<a class="btn page__booking-link" href={bookingHref} rel="noreferrer">{bookingLabel}</a>
+				<PortableText value={content.slice(introEnd)} />
+			</>
+		) : (
+			<PortableText value={content} />
+		)}
+	</PageArticle>
+</Base>
+
+<style>
+	.preview {
+		margin-block-end: var(--spacing-3);
+		color: var(--color-text-secondary);
+		font-size: var(--font-size-sm);
+	}
+
+	.page__booking-link {
+		box-sizing: border-box;
+		inline-size: min(100%, 16rem);
+		min-block-size: 48px;
+		color: var(--color-on-brand);
+		font-size: var(--font-size-base);
+		font-weight: 600;
+		line-height: 1.45;
+		text-align: center;
+		text-decoration: none;
+		white-space: normal;
+	}
+
+	.page__booking-link:focus-visible {
+		outline: 2px solid var(--color-brand);
+		outline-offset: 3px;
+	}
+</style>

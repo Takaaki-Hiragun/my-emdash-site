@@ -1,0 +1,57 @@
+---
+import { getEmDashCollection } from "emdash";
+import Base from "../../../layouts/Base.astro";
+import Pagination from "../../../components/Pagination.astro";
+import PostCard from "../../../components/PostCard.astro";
+import { blogPath } from "../../../utils/blog-posts";
+import { readPublished } from "../../../utils/content-preview";
+
+const { year, month } = Astro.params;
+if (!year || !month || !/^[1-9][0-9]{3}$/.test(year) || !/^(0[1-9]|1[0-2])$/.test(month)) {
+	return Astro.rewrite("/404");
+}
+
+// The CMS stores UTC ISO timestamps. A prefix through the seconds works
+// for both whole-second and fractional-second values at the cutoffs.
+const utcAtTokyoMidnight = (monthIndex: number) =>
+	new Date(Date.UTC(Number(year), monthIndex, 1) - 9 * 60 * 60 * 1000)
+		.toISOString().slice(0, 19);
+const monthIndex = Number(month) - 1;
+const basePath = `/archives/${year}/${month}/`;
+const title = `${year}年${Number(month)}月のブログ記事`;
+const cursor = Astro.url.searchParams.get("cursor") || undefined;
+const { entries: posts, error, cacheHint, nextCursor } = await readPublished(() =>
+	getEmDashCollection("posts", {
+		status: "published",
+		where: { published_at: { gte: utcAtTokyoMidnight(monthIndex), lt: utcAtTokyoMidnight(monthIndex + 1) } },
+		orderBy: { published_at: "desc" },
+		limit: 10,
+		cursor,
+	}),
+);
+
+if (error) throw error;
+if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
+---
+
+<Base title={title}>
+	<header class="band intro">
+		<div class="frame">
+			<h1 class="intro__title" id="archive-title">{title}</h1>
+			<a href={blogPath} class="arrow-link">ブログ一覧</a>
+		</div>
+	</header>
+
+	<section class="band section" aria-labelledby="archive-title">
+		<div class="frame">
+			{posts.length > 0 ? (
+				<div class="post-grid">
+					{posts.map((post) => <PostCard post={post} />)}
+				</div>
+			) : (
+				<p>{cursor ? "これ以上の記事はありません。" : "この月に公開された記事はありません。"}</p>
+			)}
+			<Pagination basePath={basePath} cursor={cursor} nextCursor={nextCursor} />
+		</div>
+	</section>
+</Base>

@@ -1,0 +1,9 @@
+---
+import ClinicPage from "../components/ClinicPage.astro";
+import { loadClinicPage } from "../utils/clinic-pages";
+
+const page = await loadClinicPage(Astro, "equipment");
+if (page instanceof Response) return page;
+---
+
+<ClinicPage {...page} />

@@ -1,5 +1,5 @@
 ---
-import { getEmDashEntry } from "emdash";
+import { getLiveEntry } from "astro:content";
 import { isPriceBook } from "../plugins/prices/model";
 import { treatments, treatmentPriceRows } from "../plugins/prices/treatments";
 import { groupPriceRows } from "../utils/price-presentation";
@@ -7,10 +7,18 @@ import PriceTable from "./PriceTable.astro";
 
 interface Props { treatment?: keyof typeof treatments }
 const { treatment } = Astro.props;
-const { entry, cacheHint, error } = await getEmDashEntry("prices", "current");
-if (error) throw error;
-if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
-const book = isPriceBook(entry?.data.book) ? entry.data.book : null;
+// The shared price book is independent of the page locale and preview revision.
+const { entry, cacheHint, error } = await getLiveEntry("_emdash", {
+  type: "prices",
+  id: "current",
+  publishedOnly: true,
+});
+if (error && error.name !== "LiveEntryNotFoundError") throw error;
+if (Astro.cache?.enabled && !Astro.url.searchParams.has("_preview")) Astro.cache.set({
+  ...cacheHint,
+  tags: ["prices", ...(cacheHint?.tags ?? [])],
+});
+const book = entry?.data.status === "published" && isPriceBook(entry.data.book) ? entry.data.book : null;
 const rows = book && treatment ? treatmentPriceRows(book.general, treatment) : [];
 const sections = book && !treatment ? [
   { id: "general-price", title: "診察・文書・処方など", shortTitle: "一般", groups: groupPriceRows(book.general, "general-price") },

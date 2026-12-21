@@ -1,4 +1,5 @@
 ---
+import { blogPath, blogPostPath } from "../utils/blog-posts";
 export const prerender = false;
 
 import { search } from "emdash";
@@ -32,7 +33,7 @@ const rows = results.map((result) => {
 		result.snippet?.replaceAll("<mark>", "").replaceAll("</mark>", "") ===
 		escapeHtml(title);
 	return {
-		path: `/posts/${result.slug ?? result.id}`,
+		path: blogPostPath(result.slug ?? result.id),
 		title,
 		titleHtml: snippetIsTitle ? result.snippet : undefined,
 		snippet: snippetIsTitle ? undefined : result.snippet,
@@ -40,26 +41,25 @@ const rows = results.map((result) => {
 });
 
 const countLabel = nextCursor
-	? `Top ${rows.length} results`
-	: `${rows.length} ${rows.length === 1 ? "result" : "results"}`;
+	? `上位${rows.length}件`
+	: `${rows.length}件`;
 ---
 
 <Base
-	title={query ? `Search: ${query}` : "Search"}
-	description="Search blog posts"
+	title={query ? `「${query}」の検索結果` : "記事検索"}
+	description="ブログ記事を検索"
 >
 	<header class="band intro">
 		<div class="frame">
-			<p class="eyebrow">Search</p>
-			<h1 class="intro__title">What are you looking for?</h1>
+			<h1 class="intro__title">記事検索</h1>
 			<form
 				method="get"
 				action="/search"
 				role="search"
-				aria-label="Posts"
+				aria-label="ブログ記事"
 				class="search-form"
 			>
-				<label for="search-query" class="sr-only">Search posts</label>
+				<label for="search-query" class="sr-only">記事を検索</label>
 				<div class="search-field">
 					<svg
 						class="search-field__icon"
@@ -79,17 +79,17 @@ const countLabel = nextCursor
 						type="search"
 						name="q"
 						value={query}
-						placeholder="Search posts"
+						placeholder="記事を検索"
 						autofocus={!query}
 					/>
-					<button type="submit" class="btn search-field__submit">Search</button>
+					<button type="submit" class="btn search-field__submit">検索</button>
 				</div>
 			</form>
 			{
 				!query && (
 					<p class="search-hint">
-						Searches post titles and full text. Not sure where to start?{" "}
-						<a href="/posts">Browse all posts</a>.
+						記事のタイトルと本文を検索できます。{" "}
+						<a href={blogPath}>ブログ一覧</a>
 					</p>
 				)
 			}
@@ -104,10 +104,10 @@ const countLabel = nextCursor
 						<>
 							<div class="section-head">
 								<p class="search-summary">
-									<strong>{countLabel}</strong> for “{query}”
+									「{query}」の検索結果 <strong>{countLabel}</strong>
 								</p>
-								<a href="/posts" class="arrow-link">
-									All posts
+								<a href={blogPath} class="arrow-link">
+									ブログ一覧
 									<svg
 										viewBox="0 0 24 24"
 										fill="none"
@@ -161,14 +161,13 @@ const countLabel = nextCursor
 						</>
 					) : (
 						<div class="empty-state">
-							<h2 class="empty-state__title">No results for “{query}”</h2>
+							<h2 class="empty-state__title">「{query}」に該当する記事はありません</h2>
 							<p class="empty-state__text">
-								Check the spelling, try fewer or different words, or browse
-								every post instead.
+								別のキーワードで検索するか、ブログ一覧をご覧ください。
 							</p>
 							<div class="empty-state__actions">
-								<a href="/posts" class="btn btn--ghost">
-									Browse all posts
+								<a href={blogPath} class="btn btn--ghost">
+									ブログ一覧
 								</a>
 							</div>
 						</div>

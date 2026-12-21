@@ -1,36 +1,37 @@
 ---
-import { getEmDashEntry } from "emdash";
-import { PortableText } from "emdash/ui";
+import { Image, PortableText } from "emdash/ui";
 import Base from "../../layouts/Base.astro";
+import { clinicOrigin, clinicPages, loadClinicPage, resolveClinicLinks, rewriteClinicContentLinks } from "../../utils/clinic-pages";
 import { extractText } from "../../utils/reading-time";
 import "../../styles/prose.css";
 
 const slug = "clinic-overview";
-const { entry: page, cacheHint } = await getEmDashEntry("pages", slug);
-if (page && Astro.cache?.enabled) Astro.cache.set(cacheHint);
+const result = await loadClinicPage(Astro, slug);
+if (result instanceof Response) return result;
+const { entry: page } = result;
 
-const title = page?.data.title ?? "当院について";
-const blocks = Array.isArray(page?.data.content) ? page.data.content : [];
+const title = page.data.title || "当院について";
+const blocks = await rewriteClinicContentLinks(Astro, page.data.content ?? []);
 
 // The five level-two headings mark the sections in the clinic overview layout.
 const sectionStarts = blocks.flatMap((block, index) =>
   block._type === "block" && block.style === "h2" ? [index] : [],
 ).slice(0, 5);
 const portrait = {
-  src: "https://hiragun-clinic.com/wp-content/uploads/2019/06/eb0e878ec05eb6c7d335d56bd47d4d5b-768x1087.jpg",
-  srcset: "https://hiragun-clinic.com/wp-content/uploads/2019/06/eb0e878ec05eb6c7d335d56bd47d4d5b-212x300.jpg 212w, https://hiragun-clinic.com/wp-content/uploads/2019/06/eb0e878ec05eb6c7d335d56bd47d4d5b-768x1087.jpg 768w",
-  sizes: "224px",
+  id: "01MABFMBCXFF6FTC82Z2EBHK3B",
+  src: "/_emdash/api/media/file/01MABFMAYG5ZYTHR6EC0FTW1JZ.jpg",
   alt: "院長と副院長",
-  width: 768,
-  height: 1087,
-  loading: "lazy",
-  decoding: "async",
+  width: 1674,
+  height: 2370,
 } as const;
+const clinicLink = await resolveClinicLinks(Astro, [clinicPages.doctors.legacyPath, clinicPages.equipment.legacyPath]);
+const doctorsHref = clinicLink(clinicPages.doctors.legacyPath);
+const equipmentHref = clinicLink(clinicPages.equipment.legacyPath);
 const sections = [
   { id: "clinic-policy" },
   { id: "director-greeting" },
-  { id: "doctors", href: "https://hiragun-clinic.com/clinic-overview/doctors/", link: "医師紹介を見る（現行サイト）" },
-  { id: "equipment", href: "https://hiragun-clinic.com/equipment/", link: "院内設備を見る（現行サイト）" },
+  { id: "doctors", href: doctorsHref, link: "医師紹介を見る" },
+  { id: "equipment", href: equipmentHref, link: "院内設備を見る" },
   { id: "academic-activity", href: "https://hiragun-clinic.com/clinic-overview/", link: "関わった書籍を見る（現行サイト）" },
 ];
 const description = "ひらぐん皮ふ科・アレルギー科の診療方針、院長からのご挨拶、医師紹介・院内設備・学術活動のご案内です。";
@@ -39,6 +40,7 @@ const description = "ひらぐん皮ふ科・アレルギー科の診療方針�
 <Base
   title={title}
   description={description}
+  canonical={new URL(clinicPages[slug].path, clinicOrigin).href}
   robots="noindex, follow"
   content={page ? { collection: "pages", id: page.data.id, slug } : undefined}
 >
@@ -64,11 +66,11 @@ const description = "ひらぐん皮ふ科・アレルギー科の診療方針�
                       <h2 id={section.id}>{heading}</h2>
                       {section.id === "director-greeting" ? (
                         <div class="clinic-about__greeting">
-                          {greetingPhoto ? (
-                            <div class="clinic-about__portrait">
-                              <PortableText value={[greetingPhoto]} />
-                            </div>
-                          ) : <img {...portrait} />}
+                          <div class="clinic-about__portrait">
+                            {greetingPhoto ? <PortableText value={[greetingPhoto]} /> : (
+                              <Image image={portrait} sizes="224px" />
+                            )}
+                          </div>
                           <div>
                             <PortableText value={body.filter((_, index) => index !== photoIndex)} />
                           </div>
@@ -100,7 +102,9 @@ const description = "ひらぐん皮ふ科・アレルギー科の診療方針�
             <section aria-labelledby="director-greeting">
               <h2 id="director-greeting">院長からのご挨拶</h2>
               <div class="clinic-about__greeting">
-                <img {...portrait} />
+                <div class="clinic-about__portrait">
+                  <Image image={portrait} sizes="224px" />
+                </div>
                 <div>
                   <p>院長の平郡隆明と申します。広島大学病院、中電病院、県立広島病院を経て、2019年4月22日に、うしたみらいクリニックモールで開業いたしました。</p>
                   <p>皮膚の病気にはさまざまな種類があり、病気によって対応も異なります。これまでの診療や研究で得た経験を生かし、地域の皆様のお役に立てるよう努めてまいります。どうぞよろしくお願い申し上げます。</p>
@@ -112,13 +116,13 @@ const description = "ひらぐん皮ふ科・アレルギー科の診療方針�
             <section aria-labelledby="doctors">
               <h2 id="doctors">医師紹介</h2>
               <p>院長・副院長の経歴や専門資格をご紹介します。</p>
-              <a href="https://hiragun-clinic.com/clinic-overview/doctors/">医師紹介を見る（現行サイト）</a>
+              <a href={doctorsHref}>医師紹介を見る</a>
             </section>
 
             <section aria-labelledby="equipment">
               <h2 id="equipment">院内設備</h2>
               <p>院内の様子と設備をご紹介します。</p>
-              <a href="https://hiragun-clinic.com/equipment/">院内設備を見る（現行サイト）</a>
+              <a href={equipmentHref}>院内設備を見る</a>
             </section>
 
             <section aria-labelledby="academic-activity">
@@ -168,7 +172,6 @@ const description = "ひらぐん皮ふ科・アレルギー科の診療方針�
     margin: 0;
   }
 
-  .clinic-about__greeting > img,
   .clinic-about__portrait :global(img) {
     display: block;
     width: 100%;

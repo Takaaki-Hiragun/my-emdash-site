@@ -1,25 +1,64 @@
 ---
-import { getEmDashEntry } from "emdash";
+import { getEmDashEntry, getSeoMeta, getSiteSettings } from "emdash";
 import { PortableText } from "emdash/ui";
 import Base from "../../layouts/Base.astro";
 import UninsuredPrices from "../../components/UninsuredPrices.astro";
-import { treatments } from "../../plugins/prices/treatments";
+import { isTreatment, treatmentPath, treatments } from "../../plugins/prices/treatments";
+import { hasSignedPagePreview, previewHeaders, previewNotFound, readPublished } from "../../utils/content-preview";
+import { resolveBlogSiteIdentity } from "../../utils/site-identity";
+import "../../styles/prose.css";
 
-const slug = Astro.params.treatment;
-if (!slug || !Object.hasOwn(treatments, slug)) return Astro.rewrite("/404");
-const treatment = slug as keyof typeof treatments;
-const { entry: page, cacheHint } = await getEmDashEntry("pages", slug);
-if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
+const { treatment } = Astro.params;
+if (!isTreatment(treatment)) return Astro.rewrite("/404");
+
+const isPreviewRequest = Astro.url.searchParams.has("_preview");
+const query = () => getEmDashEntry("pages", treatment, { locale: Astro.currentLocale });
+const { entry, error, isPreview, cacheHint } = await (isPreviewRequest ? query() : readPublished(query));
+if (error) throw error;
+
+if (isPreviewRequest) {
+  if (!entry || !isPreview || !hasSignedPagePreview(entry.data)) return previewNotFound();
+  for (const [name, value] of Object.entries(previewHeaders)) Astro.response.headers.set(name, value);
+  if (Astro.cache?.enabled) Astro.cache.set(false);
+} else if (Astro.cache?.enabled) {
+  Astro.cache.set(cacheHint);
+}
+
+const page = isPreviewRequest || entry?.data.status === "published" ? entry : null;
 const title = page?.data.title ?? treatments[treatment].title;
+const seo = page && getSeoMeta(page, {
+  siteTitle: resolveBlogSiteIdentity(await getSiteSettings()).siteTitle,
+  siteUrl: "https://hiragun-clinic.com",
+  path: treatmentPath(treatment),
+});
 ---
-<Base title={title}>
-  <article class="band"><div class="frame treatment-page">
-    <h1>{title}</h1>
-    {page && <PortableText value={page.data.content} />}
-    <UninsuredPrices treatment={treatment} />
-  </div></article>
+
+<Base
+  title={seo?.title ?? title}
+  pageTitle={seo?.ogTitle}
+  description={seo?.description}
+  image={seo?.ogImage}
+  canonical={seo?.canonical}
+  robots={isPreviewRequest ? "noindex, nofollow" : seo?.robots}
+  content={page ? { collection: "pages", id: page.data.id, slug: treatment } : undefined}
+>
+  <article class="band">
+    <div class="frame treatment-page">
+      {isPreviewRequest && <p class="treatment-preview" role="status">下書きプレビュー</p>}
+      <h1 {...page?.edit.title}>{title}</h1>
+      {page && (
+        <div class="prose treatment-body" {...page.edit.content}>
+          <PortableText value={page.data.content ?? []} />
+        </div>
+      )}
+      <UninsuredPrices treatment={treatment} />
+    </div>
+  </article>
 </Base>
 
 <style>
-.treatment-page { box-sizing: border-box; max-width: 54rem; margin-inline: auto; padding-block: 2rem; }
+  .treatment-page { box-sizing: border-box; max-width: 54rem; margin-inline: auto; padding-block: 2rem; }
+  .treatment-preview { margin-block-end: 0.75rem; color: var(--color-text-secondary); }
+  .treatment-body { margin-block-start: 1.5rem; min-inline-size: 0; }
+  .treatment-body :global(img) { max-inline-size: 100%; height: auto; }
 </style>

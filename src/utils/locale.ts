@@ -16,9 +16,10 @@ export function getSiteLocale(): string | undefined {
 	}
 }
 
-/** Formats a date in the site's locale, or in US English without one. */
+/** Formats a date in Japan time using the site's display language. */
 export function formatDate(date: Date, month: "long" | "short"): string {
 	return date.toLocaleDateString(getSiteLocale() ?? "en-US", {
+		timeZone: "Asia/Tokyo",
 		year: "numeric",
 		month,
 		day: "numeric",

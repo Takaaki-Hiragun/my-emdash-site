@@ -6,6 +6,14 @@ export const treatments = {
 
 export type Treatment = keyof typeof treatments;
 
+export function isTreatment(slug: string | null | undefined): slug is Treatment {
+  return !!slug && Object.hasOwn(treatments, slug);
+}
+
+export function treatmentPath(treatment: Treatment) {
+  return `/uninsured/${treatment}/`;
+}
+
 export function treatmentForGroup(group: string) {
   const value = group.normalize("NFKC").replace(/\s+/g, " ").trim();
   return (Object.keys(treatments) as Treatment[]).find((key) => treatments[key].matches(value));

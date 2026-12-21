@@ -1,9 +1,9 @@
 ---
+import { blogPostPath } from "../utils/blog-posts";
 import type { ContentEntry, InferCollectionData } from "emdash";
 import { Image } from "emdash/ui";
 import Byline from "./Byline.astro";
 import { formatDate } from "../utils/locale";
-import { formatReadingTime, getReadingTime } from "../utils/reading-time";
 
 interface Props {
 	post: ContentEntry<InferCollectionData<"posts">>;
@@ -24,11 +24,10 @@ const {
 } = Astro.props;
 
 const Heading = `h${headingLevel}` as const;
-const href = `/posts/${post.id}`;
+const href = blogPostPath(post.data.slug ?? post.id);
 const titleId = `post-${variant}-${post.id}`;
-const title = post.data.title || "Untitled";
+const title = post.data.title || "無題";
 const publishedAt = post.data.publishedAt ?? null;
-const readingTime = formatReadingTime(getReadingTime(post.data.content));
 const bylines = post.data.bylines ?? [];
 const visibleTags = tags.slice(0, variant === "card" ? 2 : 3);
 
@@ -57,16 +56,11 @@ const sizes = {
 	</a>
 	<div class="post__body">
 		<a href={href} class="post__link" aria-labelledby={titleId}>
-			<span class="post__meta">
-				{
-					publishedAt && (
-						<time datetime={publishedAt.toISOString()}>
-							{formatDate(publishedAt, "short")}
-						</time>
-					)
-				}
-				<span>{readingTime}</span>
-			</span>
+			{publishedAt && (
+				<span class="post__meta">
+					<time datetime={publishedAt.toISOString()}>{formatDate(publishedAt, "short")}</time>
+				</span>
+			)}
 			<Heading class="post__title" id={titleId} {...post.edit.title}>
 				{title}
 			</Heading>
@@ -80,7 +74,7 @@ const sizes = {
 			{
 				variant === "feature" && (
 					<span class="post__cta arrow-link" aria-hidden="true">
-						Read article
+						記事を読む
 						<svg
 							viewBox="0 0 24 24"
 							fill="none"
@@ -105,7 +99,7 @@ const sizes = {
 						size={variant === "feature" ? "sm" : "xs"}
 					/>
 					{visibleTags.length > 0 && (
-						<ul class="chips post__tags" aria-label="Tags">
+						<ul class="chips post__tags" aria-label="タグ">
 							{visibleTags.map((tag) => (
 								<li>
 									<a href={`/tag/${tag.slug}`} class="chip">

@@ -8,43 +8,58 @@ import {
 } from "emdash";
 import { PortableText } from "emdash/ui";
 import Base from "../../layouts/Base.astro";
+import { clinicOrigin } from "../../utils/clinic-pages";
+import { hasSignedContentPreview, previewHeaders, previewNotFound, readPublished } from "../../utils/content-preview";
+import { noticeDate, noticePath } from "../../utils/notices";
 import { resolveBlogSiteIdentity } from "../../utils/site-identity";
 import "../../styles/prose.css";
 
 export const prerender = false;
 
-const headers = Astro.response.headers;
-headers.set("Cache-Control", "private, no-store");
-headers.set("X-Robots-Tag", "noindex, nofollow");
-headers.set("Referrer-Policy", "no-referrer");
-
 const slug = decodeSlug(Astro.params.slug);
+if (!slug) return previewNotFound();
 
-if (!slug || !Astro.url.searchParams.has("_preview")) {
-  return new Response(null, { status: 404, headers });
-}
-
-const { entry: notice, isPreview, error } =
-  await getEmDashEntry("notices", slug);
+const previewRequested = Astro.url.searchParams.has("_preview");
+const query = () => getEmDashEntry("notices", slug, { locale: Astro.currentLocale });
+const { entry: notice, isPreview, error, cacheHint } =
+  await (previewRequested ? query() : readPublished(query));
 
 if (error) throw error;
+if (!notice) return previewNotFound();
 
-if (!notice || !isPreview) {
-  return new Response(null, { status: 404, headers });
+const { id, title } = notice.data;
+const noticeSlug = typeof notice.data.slug === "string" && notice.data.slug ? notice.data.slug : slug;
+if (typeof id !== "string" || typeof title !== "string") return previewNotFound();
+if (previewRequested
+  ? !isPreview || !hasSignedContentPreview("notices", { id, slug: noticeSlug })
+  : isPreview || notice.data.status !== "published") {
+  return previewNotFound();
 }
+
+if (previewRequested) {
+  for (const [name, value] of Object.entries(previewHeaders)) Astro.response.headers.set(name, value);
+}
+if (Astro.cache?.enabled) Astro.cache.set(previewRequested ? false : cacheHint);
 
 const { siteTitle } =
   resolveBlogSiteIdentity(await getSiteSettings());
 
-const noticeSlug = typeof notice.data.slug === "string" && notice.data.slug
-  ? notice.data.slug
-  : slug;
+const path = noticePath(noticeSlug);
 const body: PortableTextBlock[] = Array.isArray(notice.data.body) ? notice.data.body : [];
+const date = noticeDate(notice.data.publishedAt);
+const bodyText = body
+  .flatMap((block) => block._type === "block" && Array.isArray(block.children)
+    ? [block.children.map((child) => child.text ?? "").join("")]
+    : [])
+  .join(" ")
+  .replace(/\s+/g, " ")
+  .trim();
+const defaultDescription = bodyText.length > 140 ? `${bodyText.slice(0, 139)}…` : bodyText || title;
 
 const seo = getSeoMeta(notice, {
   siteTitle,
   siteUrl: Astro.url.origin,
-  path: `/notices/${encodeURIComponent(noticeSlug)}`,
+  defaultDescription,
 });
 ---
 
@@ -53,14 +68,17 @@ const seo = getSeoMeta(notice, {
   pageTitle={seo.ogTitle}
   description={seo.description}
   image={seo.ogImage}
-  canonical={seo.canonical}
-  robots="noindex, nofollow"
+  canonical={clinicOrigin + path}
+  robots={previewRequested ? "noindex, nofollow" : seo.robots}
   type="article"
+  publishedTime={date?.iso}
+  content={{ collection: "notices", id, slug: noticeSlug }}
 >
   <article class="notice-article frame">
-    <p class="preview-label">下書きプレビュー</p>
-    <h1>{notice.data.title}</h1>
-    <div class="prose">
+    {previewRequested && <p class="preview-label" role="status">下書きプレビュー</p>}
+    <h1 {...notice.edit.title}>{title}</h1>
+    {date && <time datetime={date.iso}>{date.label}</time>}
+    <div class="prose" {...notice.edit.body}>
       <PortableText value={body} />
     </div>
   </article>

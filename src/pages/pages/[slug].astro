@@ -7,8 +7,18 @@ import {
 } from "emdash";
 import { PortableText } from "emdash/ui";
 import Base from "../../layouts/Base.astro";
+import PageArticle from "../../components/PageArticle.astro";
+import {
+	clinicPageNotFound,
+	clinicPages,
+	isClinicPageSlug,
+	isSignedPagePreview,
+	privatePreviewHeaders,
+	rewriteClinicContentLinks,
+} from "../../utils/clinic-pages";
+import { previewHeaders } from "../../utils/content-preview";
+import { diseasePath, isDiseaseSlug, loadDiseasePage } from "../../utils/disease-pages";
 import { resolveBlogSiteIdentity } from "../../utils/site-identity";
-import "../../styles/prose.css";
 
 const slug = decodeSlug(Astro.params.slug);
 
@@ -16,101 +26,49 @@ if (!slug) {
 	return Astro.rewrite("/404");
 }
 
-const isAccessPage = slug === "access";
-const isPatientGuide = slug === "for-patients";
-const { entry: page, cacheHint } = await getEmDashEntry("pages", slug);
+// The shared collection still emits /pages/{slug} for links and previews.
+if (isDiseaseSlug(slug)) {
+	const result = await loadDiseasePage(Astro, slug);
+	if (result instanceof Response) return result;
+	return new Response(null, {
+		status: 302,
+		headers: {
+			...(result.isPreview ? previewHeaders : {}),
+			Location: diseasePath(slug) + Astro.url.search,
+		},
+	});
+}
 
+const isAccessPage = slug === "access";
+const { entry: page, cacheHint, isPreview } = await getEmDashEntry("pages", slug);
+
+const storedSlug = page?.data.slug;
+if (isClinicPageSlug(storedSlug) || isClinicPageSlug(slug)) {
+	if (!page || !isClinicPageSlug(storedSlug)) return clinicPageNotFound();
+
+	const path = clinicPages[storedSlug].path;
+	if (!Astro.url.searchParams.has("_preview")) {
+		if (isPreview || page.data.status !== "published") return clinicPageNotFound();
+		// EmDash still generates /pages/{slug} for this shared collection.
+		return Astro.redirect(path + Astro.url.search, 302);
+	}
+
+	const token = Astro.url.searchParams.get("_preview");
+	if (!token || !isPreview || !isSignedPagePreview(page.data.id, storedSlug)) {
+		return clinicPageNotFound();
+	}
+	return new Response(null, {
+		status: 302,
+		headers: {
+			...privatePreviewHeaders,
+			Location: path + "?" + new URLSearchParams({ _preview: token }),
+		},
+	});
+}
 if (!page) {
 	return Astro.rewrite("/404");
 }
-// Redirect disease previews to the shared template
-const diseasePreviewSlugs = new Set([
-  "acne",
-  "alopecia-areata",
-  "animal-bites",
-  "apremilast",
-  "asteatotic-dermatitis",
-  "atopic-dermatitis",
-  "bullous-pemphigoid",
-  "burn",
-  "contact-dermatitis",
-  "corn-tylosis",
-  "delgocitinib",
-  "dlst",
-  "drug-eruption",
-  "dupilumab",
-  "epidermoid-cyst",
-  "herpes-simplex",
-  "hyperhidrosis",
-  "impetigo",
-  "ingrown-nails",
-  "japanese-baseline-series",
-  "keratosis-pilaris",
-  "lichen-planus",
-  "malassezia-folliculitis",
-  "malassezia-related-diseases",
-  "miliaria",
-  "molluscum",
-  "narrow-band-uvb",
-  "omalizumab",
-  "parapsoriasis",
-  "pemphigus-vulgaris",
-  "perioral-dermatitis",
-  "ppp",
-  "prurigo",
-  "psoriasis",
-  "rosacea",
-  "sadbe",
-  "scabies",
-  "seborrheic-dermatitis",
-  "seborrheic-keratosis",
-  "shingrix",
-  "tick-bites",
-  "tinea",
-  "tinea-versicolor",
-  "urticaria",
-  "varicella",
-  "varicella-zoster",
-  "verruca-vulgaris",
-]);
-
-if (
-  diseasePreviewSlugs.has(slug) &&
-  Astro.url.searchParams.has("_preview")
-) {
-  return new Response(null, {
-    status: 302,
-    headers: {
-      "Location": `/skin-diseases/${encodeURIComponent(slug)}${Astro.url.search}`,
-      "Cache-Control": "private, no-store",
-      "Referrer-Policy": "no-referrer",
-      "X-Robots-Tag": "noindex, nofollow",
-    },
-  });
-}
-const content = page.data.content ?? [];
-const bookingLabel = "Web予約はこちら";
-const nextSectionIndex = isPatientGuide
-	? content.findIndex((block, index) => index > 0 && block._type === "block" && block.style === "h2")
-	: -1;
-const introEnd = nextSectionIndex === -1 ? content.length : nextSectionIndex;
-
-// Use the existing EmDash link so both booking links can be updated together.
-const bookingHref = isPatientGuide
-	? content.flatMap((block) => {
-		if (block._type !== "block" || !Array.isArray(block.children) || !Array.isArray(block.markDefs)) {
-			return [];
-		}
-		const linkText = block.children.find((child) => child.text === bookingLabel);
-		return block.markDefs.filter((mark) =>
-			mark._type === "link" &&
-			Array.isArray(linkText?.marks) &&
-			linkText.marks.includes(mark._key) &&
-			typeof mark.href === "string" && /^https:\/\//i.test(mark.href),
-		);
-	})[0]?.href ?? "https://hiragun-clinic.mdja.jp"
-	: undefined;
-
+const content = await rewriteClinicContentLinks(Astro, page.data.content ?? []);
 if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
 const { siteTitle } = resolveBlogSiteIdentity(await getSiteSettings());
 const seo = getSeoMeta(page, {
@@ -128,124 +86,12 @@ const seo = getSeoMeta(page, {
 	robots={seo.robots}
 	content={{ collection: "pages", id: page.data.id, slug }}
 >
-	<article
-		class:list={[
-			"band page",
-			{
-				"page--single-column":
-					slug === "insurance" || slug === "uninsured" || isPatientGuide || isAccessPage,
-				"page--compact-images": slug === "uninsured" || isPatientGuide,
-			},
-		]}
+	<PageArticle
+		title={page.data.title}
+		titleAttributes={page.edit.title}
+		bodyAttributes={page.edit.content}
+		singleColumn={isAccessPage}
 	>
-		<div class="frame page__layout">
-			<header class="page__header">
-				<h1 class="page__title" {...page.edit.title}>{page.data.title}</h1>
-			</header>
-
-			<div class="prose page__body" {...page.edit.content}>
-				{bookingHref ? (
-					<>
-						<PortableText value={content.slice(0, introEnd)} />
-						<a class="btn page__booking-link" href={bookingHref} rel="noreferrer">{bookingLabel}</a>
-						<PortableText value={content.slice(introEnd)} />
-					</>
-				) : (
-					<PortableText value={page.data.content} />
-				)}
-			</div>
-		</div>
-	</article>
+		<PortableText value={content} />
+	</PageArticle>
 </Base>
-
-<style>
-	.page {
-		padding-block: clamp(3rem, 2rem + 4vw, 5.5rem) clamp(4rem, 3rem + 4vw, 7rem);
-	}
-
-	.page__layout {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		gap: var(--spacing-8);
-	}
-
-	.page__title {
-		font-size: var(--font-size-display);
-		line-height: 1.05;
-		max-width: 22ch;
-	}
-
-
-	.page--single-column .page__layout {
-		--content-width: 850px;
-		grid-template-columns: minmax(0, var(--content-width));
-		justify-content: center;
-		row-gap: clamp(1.5rem, 1rem + 1vw, 2rem);
-	}
-
-	.page--single-column .page__title {
-		font-size: clamp(2rem, 1.35rem + 2.5vw, 3rem);
-	}
-
-	.page--single-column .page__body > :global(h2:not(:first-child)) {
-		margin-block-start: clamp(2rem, 1.5rem + 1vw, 2.75rem);
-	}
-
-	.page--single-column .page__body > :global(h3) {
-		margin-block-start: var(--spacing-6);
-	}
-
-	.page--single-column .page__body > :global(h2 + h3),
-	.page--single-column .page__body > :global(p + p) {
-		margin-block-start: var(--spacing-4);
-	}
-
-	.page--single-column .page__body > :global(:is(h2, h3) + p) {
-		margin-block-start: var(--spacing-3);
-	}
-
-	.page--single-column .page__body > :global(.emdash-image--align-left) {
-		float: none;
-		max-width: min(100%, 28rem);
-		margin-block: var(--spacing-4) 0;
-		margin-inline: 0 auto;
-	}
-
-	.page--compact-images .page__body > :global(.emdash-image) {
-		float: none;
-		max-width: min(100%, 18rem);
-		margin-block: var(--spacing-4) 0;
-		margin-inline: 0 auto;
-	}
-
-	.page__booking-link {
-		box-sizing: border-box;
-		inline-size: min(100%, 16rem);
-		min-block-size: 48px;
-		color: var(--color-on-brand);
-		font-size: var(--font-size-base);
-		font-weight: 600;
-		line-height: 1.45;
-		text-align: center;
-		text-decoration: none;
-		white-space: normal;
-	}
-
-	.page__booking-link:focus-visible {
-		outline: 2px solid var(--color-brand);
-		outline-offset: 3px;
-	}
-
-	@media (min-width: 960px) {
-		.page:not(.page--single-column) .page__layout {
-			grid-template-columns: minmax(14rem, 1fr) minmax(0, var(--content-width));
-			column-gap: clamp(2rem, 1rem + 4vw, 6rem);
-		}
-
-		.page:not(.page--single-column) .page__header {
-			position: sticky;
-			top: calc(var(--nav-height) + var(--spacing-8));
-			align-self: start;
-		}
-	}
-</style>

@@ -9,6 +9,8 @@ import { PortableText } from "emdash/ui";
 import Base from "../layouts/Base.astro";
 import PostCard from "../components/PostCard.astro";
 import ClinicCalendar from "../components/ClinicCalendar.astro";
+import { readPublished } from "../utils/content-preview";
+import { noticeDate, noticePath } from "../utils/notices";
 import { resolveBlogSiteIdentity } from "../utils/site-identity";
 
 // Limit to what we render (1 featured + 6 grid). The DB does the slicing
@@ -22,10 +24,10 @@ const [{ entries: posts, cacheHint }, settings, notices, scheduleChanges] = awai
 	}),
 	getSiteSettings(),
 	
-    getEmDashCollection("notices", {
+    readPublished(() => getEmDashCollection("notices", {
       status: "published",
       orderBy: { published_at: "desc" },
-    }),
+    })),
     getEmDashCollection("schedule_changes", {
       status: "published",
     }),
@@ -54,21 +56,12 @@ if (Astro.cache?.enabled) {
 }
 
 
-const noticeDateFormat = new Intl.DateTimeFormat("ja-JP", {
-	dateStyle: "long",
-	timeZone: "Asia/Tokyo",
-});
-const publishedNotices = notices.entries.map(({ data }) => {
-	const publishedAt: unknown = data.publishedAt;
-	let date: Date | null = null;
-	if (publishedAt instanceof Date) date = publishedAt;
-	if (typeof publishedAt === "string") date = new Date(publishedAt);
-	return {
-		title: typeof data.title === "string" ? data.title : "",
-		body: Array.isArray(data.body) ? (data.body as PortableTextBlock[]) : [],
-		date: date && Number.isFinite(date.getTime()) ? date : null,
-	};
-});
+const publishedNotices = notices.entries.map(({ data }) => ({
+	title: typeof data.title === "string" ? data.title : "",
+	href: typeof data.slug === "string" && data.slug ? noticePath(data.slug) : null,
+	body: Array.isArray(data.body) ? (data.body as PortableTextBlock[]) : [],
+	date: noticeDate(data.publishedAt),
+}));
 
 // Trim the lookahead post used to detect overflow
 const visiblePosts = posts.slice(0, POSTS_PER_PAGE);
@@ -173,11 +166,11 @@ const gridPostsWithTags = gridPosts.map((post) => ({
 			{!notices.error && publishedNotices.length === 0 && <p>現在、お知らせはありません。</p>}
 			{publishedNotices.length > 0 && (
 				<ul class="clinic-notices">
-					{publishedNotices.map(({ title, body, date }) => (
+					{publishedNotices.map(({ title, href, body, date }) => (
 						<li>
 							<article>
-								{date && <time datetime={date.toISOString()}>{noticeDateFormat.format(date)}</time>}
-								<h3>{title}</h3>
+								{date && <time datetime={date.iso}>{date.label}</time>}
+								<h3>{href ? <a href={href}>{title}</a> : title}</h3>
 								{body.length > 0 && <PortableText value={body} />}
 							</article>
 						</li>
@@ -209,11 +202,11 @@ const gridPostsWithTags = gridPosts.map((post) => ({
 						<div class="frame">
 							<div class="section-head">
 								<h2 id="latest-posts" class="section-head__title">
-									Latest posts
+									新着ブログ記事
 								</h2>
 								{hasMorePosts && (
-									<a href="/posts" class="arrow-link">
-										View all<span class="sr-only"> posts</span>
+									<a href="/staffblog/" class="arrow-link">
+										ブログ一覧
 										<svg
 											viewBox="0 0 24 24"
 											fill="none"
