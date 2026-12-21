@@ -2,10 +2,8 @@ import { FTSManager, getRequestContext, runWithContext, search } from "emdash";
 import { getDb } from "emdash/runtime";
 import type { APIContext } from "astro";
 import { blogPostPath } from "./blog-posts";
-import { clinicPages, isClinicPageSlug, siteNavigationHref } from "./clinic-pages";
 import { readPublished } from "./content-preview";
-import { diseasePath, isDiseaseSlug } from "./disease-pages";
-import { isTreatment, treatmentPath } from "../plugins/prices/treatments";
+import { pageContentPath } from "./page-content-path";
 
 const searchableCollections = ["posts", "pages"];
 let indexCheck: Promise<void> | undefined;
@@ -24,15 +22,6 @@ function ensureSearchIndex() {
 		console.error("Site search index check failed", error);
 	});
 	return indexCheck;
-}
-
-function resultPath(collection: string, slug: string) {
-	if (collection === "posts") return blogPostPath(slug);
-	if (isClinicPageSlug(slug)) return clinicPages[slug].path;
-	if (isDiseaseSlug(slug)) return diseasePath(slug);
-	if (isTreatment(slug)) return treatmentPath(slug);
-	if (slug === "price-list") return "/uninsured/price-list/";
-	return siteNavigationHref(`/pages/${encodeURIComponent(slug)}`);
 }
 
 export async function searchPublishedSite(
@@ -58,7 +47,7 @@ export async function searchPublishedSite(
 			collection,
 			title: title ?? "無題",
 			snippet,
-			path: resultPath(collection, slug ?? id),
+			path: collection === "posts" ? blogPostPath(slug ?? id) : pageContentPath(slug ?? id),
 		})),
 		nextCursor,
 	};

@@ -3,7 +3,7 @@ import { getEmDashCollection } from "emdash";
 import Base from "../../layouts/Base.astro";
 import { clinicOrigin, clinicPages } from "../../utils/clinic-pages";
 import { readPublished } from "../../utils/content-preview";
-import { diseasePath, isDiseaseSlug } from "../../utils/disease-pages";
+import { diseasePath, isDiseaseSlug, skinDiseaseIndexPath } from "../../utils/disease-pages";
 
 // These WordPress paths remain the fallback for details without a public version.
 const groups = [
@@ -96,7 +96,7 @@ function detailHref(legacyPath: string) {
 const kanaRows = ["あ", "か", "さ", "た", "な", "は", "ま", "や", "ら", "わ"];
 ---
 
-<Base title="皮膚の病気" description="ひらぐん皮ふ科・アレルギー科の皮膚疾患一覧。分類や病名から探せます。" canonical={new URL("/skin-diseases/", clinicOrigin).href} robots="noindex, follow">
+<Base title="皮膚の病気" description="ひらぐん皮ふ科・アレルギー科の皮膚疾患一覧。分類や病名から探せます。" canonical={new URL(skinDiseaseIndexPath, clinicOrigin).href}>
   <div class="band disease-index">
     <div class="frame">
       <div class="directory" data-disease-index>

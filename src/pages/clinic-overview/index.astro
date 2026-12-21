@@ -8,7 +8,7 @@ import "../../styles/prose.css";
 const slug = "clinic-overview";
 const result = await loadClinicPage(Astro, slug);
 if (result instanceof Response) return result;
-const { entry: page } = result;
+const { entry: page, isPreview } = result;
 
 const title = page.data.title || "当院について";
 const blocks = await rewriteClinicContentLinks(Astro, page.data.content ?? []);
@@ -41,7 +41,7 @@ const description = "ひらぐん皮ふ科・アレルギー科の診療方針�
   title={title}
   description={description}
   canonical={new URL(clinicPages[slug].path, clinicOrigin).href}
-  robots="noindex, follow"
+  robots={isPreview ? "noindex, nofollow" : undefined}
   content={page ? { collection: "pages", id: page.data.id, slug } : undefined}
 >
   <article class="band clinic-about">

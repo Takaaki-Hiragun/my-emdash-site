@@ -2,6 +2,8 @@ import type { APIContext } from "astro";
 import { getEmDashEntry } from "emdash";
 import { hasSignedPagePreview, previewHeaders, previewNotFound, readPublished } from "./content-preview";
 
+export const skinDiseaseIndexPath = "/skin-diseases/";
+
 const diseaseSlugs = new Set([
   "acne",
   "alopecia-areata",
@@ -57,7 +59,7 @@ export function isDiseaseSlug(slug: string): boolean {
 }
 
 export function diseasePath(slug: string): string {
-  return `/skin-diseases/${encodeURIComponent(slug)}/`;
+  return `${skinDiseaseIndexPath}${encodeURIComponent(slug)}/`;
 }
 
 export async function loadDiseasePage(Astro: APIContext & { response: { headers: Headers } }, slug: string) {
