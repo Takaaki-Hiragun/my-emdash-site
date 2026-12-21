@@ -1,19 +1,12 @@
 ---
-import { blogPath, blogPostPath } from "../utils/blog-posts";
+import Base from "../layouts/Base.astro";
+import { blogPath } from "../utils/blog-posts";
+import { searchPublishedSite } from "../utils/site-search";
+
 export const prerender = false;
 
-import { search } from "emdash";
-import Base from "../layouts/Base.astro";
-
 const query = Astro.url.searchParams.get("q")?.trim() || "";
-
-// Use the FTS-backed search() API instead of loading every post and
-// filtering in JS. FTS scales as the post count grows, returns ranked
-// results, and handles tokenization/stemming. Templates that grep all
-// post bodies in JS quickly become unusable past a few hundred posts.
-const { items: results, nextCursor } = query
-	? await search(query, { collections: ["posts"], limit: 30 })
-	: { items: [], nextCursor: undefined };
+const { items: results, nextCursor } = await searchPublishedSite(Astro, query, 30);
 
 function escapeHtml(text: string) {
 	return text
@@ -24,16 +17,14 @@ function escapeHtml(text: string) {
 		.replaceAll("'", "&#39;");
 }
 
-// The snippet is cut from the first indexed field, which for posts is the
-// title. When it is the whole title, show its highlights in the heading
-// instead of repeating the title underneath.
+// Show title-only matches in the heading instead of repeating the title underneath.
 const rows = results.map((result) => {
-	const title = result.title ?? "Untitled";
+	const { title, path } = result;
 	const snippetIsTitle =
 		result.snippet?.replaceAll("<mark>", "").replaceAll("</mark>", "") ===
 		escapeHtml(title);
 	return {
-		path: blogPostPath(result.slug ?? result.id),
+		path,
 		title,
 		titleHtml: snippetIsTitle ? result.snippet : undefined,
 		snippet: snippetIsTitle ? undefined : result.snippet,
@@ -46,20 +37,20 @@ const countLabel = nextCursor
 ---
 
 <Base
-	title={query ? `「${query}」の検索結果` : "記事検索"}
-	description="ブログ記事を検索"
+	title={query ? `「${query}」の検索結果` : "サイト内検索"}
+	description="固定ページとブログ記事を検索"
 >
 	<header class="band intro">
 		<div class="frame">
-			<h1 class="intro__title">記事検索</h1>
+			<h1 class="intro__title">サイト内検索</h1>
 			<form
 				method="get"
 				action="/search"
 				role="search"
-				aria-label="ブログ記事"
+				aria-label="サイト内検索"
 				class="search-form"
 			>
-				<label for="search-query" class="sr-only">記事を検索</label>
+				<label for="search-query" class="sr-only">固定ページとブログ記事を検索</label>
 				<div class="search-field">
 					<svg
 						class="search-field__icon"
@@ -79,7 +70,7 @@ const countLabel = nextCursor
 						type="search"
 						name="q"
 						value={query}
-						placeholder="記事を検索"
+						placeholder="サイト内検索"
 						autofocus={!query}
 					/>
 					<button type="submit" class="btn search-field__submit">検索</button>
@@ -88,7 +79,7 @@ const countLabel = nextCursor
 			{
 				!query && (
 					<p class="search-hint">
-						記事のタイトルと本文を検索できます。{" "}
+						固定ページとブログ記事のタイトル・本文を検索できます。{" "}
 						<a href={blogPath}>ブログ一覧</a>
 					</p>
 				)
@@ -161,7 +152,7 @@ const countLabel = nextCursor
 						</>
 					) : (
 						<div class="empty-state">
-							<h2 class="empty-state__title">「{query}」に該当する記事はありません</h2>
+							<h2 class="empty-state__title">「{query}」に該当するページや記事はありません</h2>
 							<p class="empty-state__text">
 								別のキーワードで検索するか、ブログ一覧をご覧ください。
 							</p>

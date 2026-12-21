@@ -1,0 +1,117 @@
+---
+---
+
+<form method="get" action="/search" class="site-search__field">
+	<input
+		type="search"
+		name="q"
+		class="site-search-input"
+		aria-label="サイト内検索"
+		placeholder="サイト内検索"
+		autocomplete="off"
+	/>
+	<div class="site-search-results" hidden>
+		<p class="site-search-message" role="status" hidden></p>
+		<ul class="site-search-list" aria-label="検索候補"></ul>
+	</div>
+</form>
+
+<script>
+	import type { searchPublishedSite } from "../utils/site-search";
+
+	const form = document.querySelector<HTMLFormElement>(".site-search__field");
+	const input = form?.querySelector<HTMLInputElement>(".site-search-input");
+	const dropdown = form?.querySelector<HTMLDivElement>(".site-search-results");
+	const list = dropdown?.querySelector<HTMLUListElement>(".site-search-list");
+	const message = dropdown?.querySelector<HTMLParagraphElement>(".site-search-message");
+
+	if (form && input && dropdown && list && message) {
+		type Result = Awaited<ReturnType<typeof searchPublishedSite>>["items"][number];
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		let request: AbortController | undefined;
+
+		const close = () => {
+			clearTimeout(timer);
+			request?.abort();
+			dropdown.hidden = true;
+		};
+
+		const showMessage = (text: string) => {
+			message.textContent = text;
+			message.hidden = !text;
+		};
+
+		const find = async (query: string) => {
+			const controller = new AbortController();
+			request = controller;
+			dropdown.hidden = false;
+			list.replaceChildren();
+			showMessage("検索中…");
+			try {
+				const params = new URLSearchParams({ q: query });
+				const response = await fetch(`/api/site-search?${params}`, { signal: controller.signal });
+				if (!response.ok) throw new Error("Search failed");
+				const { items }: { items: Result[] } = await response.json();
+				if (controller.signal.aborted) return;
+
+				for (const result of items) {
+					const item = document.createElement("li");
+					const link = document.createElement("a");
+					link.className = "site-search-result";
+					link.href = result.path;
+					const title = document.createElement("span");
+					title.className = "site-search-result-title";
+					title.textContent = result.title;
+					const label = document.createElement("span");
+					label.className = "site-search-result-collection";
+					label.textContent = result.collection === "posts" ? "ブログ" : "固定ページ";
+					link.appendChild(label);
+					link.appendChild(title);
+					if (result.snippet) {
+						const snippet = document.createElement("span");
+						snippet.className = "site-search-result-snippet";
+						// EmDash escapes snippet text and permits only match highlights.
+						snippet.innerHTML = result.snippet;
+						link.appendChild(snippet);
+					}
+					item.appendChild(link);
+					list.appendChild(item);
+				}
+				showMessage(items.length ? "" : "該当するページや記事はありません");
+			} catch {
+				if (!controller.signal.aborted) showMessage("検索候補を取得できませんでした");
+			}
+		};
+
+		const schedule = () => {
+			close();
+			const query = input.value.trim();
+			if (query.length >= 2) timer = setTimeout(() => void find(query), 300);
+		};
+		input.addEventListener("input", (event) => {
+			if (!(event instanceof InputEvent && event.isComposing)) schedule();
+		});
+		input.addEventListener("compositionstart", close);
+		input.addEventListener("compositionend", schedule);
+		input.addEventListener("focus", schedule);
+		form.addEventListener("focusout", (event) => {
+			if (!(event.relatedTarget instanceof Node && form.contains(event.relatedTarget))) close();
+		});
+		form.addEventListener("keydown", (event) => {
+			if (event.isComposing || dropdown.hidden) return;
+			if (event.key === "Escape") {
+				event.preventDefault();
+				input.focus();
+				close();
+			}
+			if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+				const links = [...list.querySelectorAll("a")];
+				if (!links.length) return;
+				event.preventDefault();
+				const index = links.findIndex((link) => link === document.activeElement);
+				const next = event.key === "ArrowDown" ? index + 1 : (index < 0 ? 0 : index) - 1;
+				links[(next + links.length) % links.length]?.focus();
+			}
+		});
+	}
+</script>

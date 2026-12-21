@@ -6,7 +6,7 @@ import {
 	EmDashBodyEnd,
 } from "emdash/ui";
 import { createPublicPageContext } from "emdash/page";
-import LiveSearch from "emdash/ui/search";
+import HeaderSearch from "../components/HeaderSearch.astro";
 import { Font } from "astro:assets";
 import { clinicPages, getPublishedClinicPage, siteNavigationHref } from "../utils/clinic-pages";
 import { getSiteLocale } from "../utils/locale";
@@ -244,14 +244,7 @@ const year = new Date().getFullYear();
 							><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"
 							></path></svg
 						>
-						<LiveSearch
-							placeholder="サイト内検索"
-							class="site-search__field"
-							inputClass="site-search-input"
-							resultsClass="site-search-results"
-							resultClass="site-search-result"
-							collections={["posts", "pages"]}
-						/>
+						<HeaderSearch />
 						<kbd class="site-search__kbd" aria-hidden="true"
 							><span dir="ltr">⌘K</span></kbd
 						>
@@ -1257,6 +1250,7 @@ const year = new Date().getFullYear();
 			}
 
 			.site-search :global(.site-search-results) {
+				position: absolute;
 				top: calc(100% + 8px);
 				inset-inline: auto 0;
 				width: max(100%, 380px);
@@ -1271,8 +1265,14 @@ const year = new Date().getFullYear();
 				z-index: 60;
 			}
 
-			.site-search :global(.emdash-live-search-loading),
-			.site-search :global(.emdash-live-search-no-results) {
+			.site-search :global(.site-search-list) {
+				list-style: none;
+				margin: 0;
+				padding: 0;
+			}
+
+			.site-search :global(.site-search-message) {
+				margin: 0;
 				padding: var(--spacing-4);
 				text-align: center;
 				color: var(--color-muted);
@@ -1290,20 +1290,19 @@ const year = new Date().getFullYear();
 			}
 
 			.site-search :global(.site-search-result):hover,
-			.site-search :global(.site-search-result):focus,
-			.site-search :global(.site-search-result.focused) {
+			.site-search :global(.site-search-result):focus {
 				background: var(--color-fill);
 				outline: 2px solid transparent;
 				outline-offset: -2px;
 			}
 
-			.site-search :global(.emdash-live-search-result-title) {
+			.site-search :global(.site-search-result-title) {
 				order: 2;
 				font-size: var(--font-size-sm);
 				font-weight: 500;
 			}
 
-			.site-search :global(.emdash-live-search-result-collection) {
+			.site-search :global(.site-search-result-collection) {
 				order: 1;
 				font-family: var(--font-mono);
 				font-size: 11px;
@@ -1312,7 +1311,7 @@ const year = new Date().getFullYear();
 				color: var(--color-muted);
 			}
 
-			.site-search :global(.emdash-live-search-result-snippet) {
+			.site-search :global(.site-search-result-snippet) {
 				order: 3;
 				display: -webkit-box;
 				-webkit-line-clamp: 2;
@@ -1323,7 +1322,7 @@ const year = new Date().getFullYear();
 				color: var(--color-text-secondary);
 			}
 
-			.site-search :global(.emdash-live-search-result-snippet mark) {
+			.site-search :global(.site-search-result-snippet mark) {
 				padding: 0 2px;
 				border-radius: 3px;
 				background: var(--color-fill-strong);
