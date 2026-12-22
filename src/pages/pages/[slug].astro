@@ -9,6 +9,7 @@ import { PortableText } from "emdash/ui";
 import Base from "../../layouts/Base.astro";
 import PageArticle from "../../components/PageArticle.astro";
 import {
+	clinicOrigin,
 	clinicPageNotFound,
 	clinicPages,
 	isClinicPageSlug,
@@ -73,7 +74,7 @@ if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
 const { siteTitle } = resolveBlogSiteIdentity(await getSiteSettings(), Astro.url.hostname);
 const seo = getSeoMeta(page, {
 	siteTitle,
-	siteUrl: Astro.url.origin,
+	siteUrl: isAccessPage ? clinicOrigin : Astro.url.origin,
 	path: isAccessPage ? "/access/" : Astro.url.pathname.replace(/\/$/, ""),
 });
 ---
