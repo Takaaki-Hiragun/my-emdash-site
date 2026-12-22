@@ -1,0 +1,99 @@
+---
+import type { PortableTextBlock } from "emdash";
+import { PortableText } from "emdash/ui";
+
+interface Props { blocks: PortableTextBlock[] }
+const { blocks } = Astro.props;
+
+// Only the book list uses this layout. Keep any surrounding editorial blocks as-is.
+const listHeading = blocks.findIndex((block) => block._key === "academic-books" && block.style === "h3");
+const nextHeading = blocks.findIndex((block, index) =>
+  index > listHeading && block._type === "block" && block.style === "h3",
+);
+const listEnd = nextHeading === -1 ? blocks.length : nextHeading;
+const list = listHeading < 0 ? [] : blocks.slice(listHeading + 1, listEnd);
+const starts = list.flatMap((block, index) =>
+  block._type === "block" && block.style === "h4" ? [index] : [],
+);
+const entries = starts.map((start, index) => {
+  const body = list.slice(start, starts[index + 1]);
+  const images = body.filter((block) => block._type === "image");
+  return { body, image: images.length === 1 ? images[0] : undefined };
+});
+---
+
+{starts[0] === 0 ? (
+  <>
+    <PortableText value={blocks.slice(0, listHeading + 1)} />
+    <div class="academic-books">
+      {entries.map(({ body, image }) => image ? (
+        <div class="academic-books__entry">
+          <div class="academic-books__image">
+            <PortableText value={[image]} />
+          </div>
+          <div class="academic-books__text">
+            <PortableText value={body.filter((block) => block !== image)} />
+          </div>
+        </div>
+      ) : <PortableText value={body} />)}
+    </div>
+    <PortableText value={blocks.slice(listEnd)} />
+  </>
+) : <PortableText value={blocks} />}
+
+<style>
+  .academic-books {
+    --cover-height: 240px;
+    --cover-width: 208px;
+    margin-block: var(--spacing-4) var(--spacing-6);
+  }
+
+  .academic-books__entry {
+    display: grid;
+    gap: var(--spacing-4);
+    padding-block: var(--spacing-5);
+    border-block-start: 1px solid var(--color-border);
+  }
+
+  .academic-books__image {
+    min-inline-size: 0;
+    max-inline-size: var(--cover-width);
+  }
+
+  .academic-books__image :global(figure) {
+    float: none;
+    width: auto;
+    max-width: 100%;
+    margin: 0;
+  }
+
+  .academic-books__image :global(img) {
+    display: block;
+    inline-size: auto;
+    block-size: auto;
+    max-inline-size: 100%;
+    max-block-size: var(--cover-height);
+    border-radius: 0;
+  }
+
+  .academic-books__text {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .academic-books__text :global(h4:first-child) {
+    margin-block-start: 0;
+  }
+
+  @media (min-width: 640px) {
+    .academic-books__entry {
+      grid-template-columns: var(--cover-width) minmax(0, 1fr);
+      align-items: start;
+      gap: var(--spacing-6);
+    }
+
+    .academic-books__image :global(img) {
+      margin-inline: auto;
+    }
+  }
+</style>

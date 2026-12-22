@@ -3,6 +3,7 @@ import { getRequestContext, getSeoMeta, getSiteSettings, type PortableTextBlock 
 import { PortableText } from "emdash/ui";
 import Base from "../layouts/Base.astro";
 import {
+	academicActivityPath,
 	clinicOrigin,
 	clinicPages,
 	rewriteClinicContentLinks,
@@ -70,6 +71,17 @@ const content = linkedContent.flatMap((block, index) => {
 			if (Array.isArray(gallery.images)) images.push(...gallery.images);
 		}
 		return [{ ...block, images }];
+	}
+	if (slug === "doctors" && Array.isArray(block.children) && Array.isArray(block.markDefs) &&
+		block.children.some((child) => child.text?.includes("院長、副院長の業績については"))) {
+		return [{
+			...block,
+			markDefs: block.markDefs.map((mark) =>
+				mark._type === "link" && mark.href === clinicPages["clinic-overview"].path
+					? { ...mark, href: academicActivityPath }
+					: mark,
+			),
+		}];
 	}
 	if (isPatientGuide && Array.isArray(block.children)) {
 		const calendarLink = block.children.find((child) => child.text === "トップページの診療カレンダー");

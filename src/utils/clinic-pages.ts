@@ -40,6 +40,9 @@ export const clinicPages = {
 	},
 } as const;
 
+export const academicActivityId = "academic-activity";
+export const academicActivityPath = `${clinicPages["clinic-overview"].path}#${academicActivityId}`;
+
 const publishedPageAliases = new Map([
 	["/pages/clinic-overview/", clinicPages["clinic-overview"].path],
 	["/pages/insurance/", clinicPages.insurance.path],

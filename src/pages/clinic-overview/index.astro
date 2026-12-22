@@ -1,7 +1,8 @@
 ---
 import { Image, PortableText } from "emdash/ui";
 import Base from "../../layouts/Base.astro";
-import { clinicOrigin, clinicPages, loadClinicPage, resolveClinicLinks, rewriteClinicContentLinks } from "../../utils/clinic-pages";
+import AcademicActivity from "../../components/AcademicActivity.astro";
+import { academicActivityId, clinicOrigin, clinicPages, loadClinicPage, resolveClinicLinks, rewriteClinicContentLinks } from "../../utils/clinic-pages";
 import { extractText } from "../../utils/reading-time";
 import "../../styles/prose.css";
 
@@ -32,7 +33,7 @@ const sections = [
   { id: "director-greeting" },
   { id: "doctors", href: doctorsHref, link: "医師紹介を見る" },
   { id: "equipment", href: equipmentHref, link: "院内設備を見る" },
-  { id: "academic-activity", href: "https://hiragun-clinic.com/clinic-overview/", link: "関わった書籍を見る（現行サイト）" },
+  { id: academicActivityId },
 ];
 const description = "ひらぐん皮ふ科・アレルギー科の診療方針、院長からのご挨拶、医師紹介・院内設備・学術活動のご案内です。";
 ---
@@ -75,6 +76,8 @@ const description = "ひらぐん皮ふ科・アレルギー科の診療方針�
                             <PortableText value={body.filter((_, index) => index !== photoIndex)} />
                           </div>
                         </div>
+                      ) : section.id === academicActivityId ? (
+                        <AcademicActivity blocks={body} />
                       ) : <PortableText value={body} />}
                       {section.href && <a href={section.href}>{section.link}</a>}
                     </section>
@@ -125,15 +128,14 @@ const description = "ひらぐん皮ふ科・アレルギー科の診療方針�
               <a href={equipmentHref}>院内設備を見る</a>
             </section>
 
-            <section aria-labelledby="academic-activity">
-              <h2 id="academic-activity">学術活動</h2>
+            <section aria-labelledby={academicActivityId}>
+              <h2 id={academicActivityId}>学術活動</h2>
               <p>
                 院長・副院長は、広島大学を中心に、じんましん、アトピー性皮膚炎、食物アレルギーなどの研究や発表を行ってきました。
               </p>
               <p>
                 皮膚科の専門誌『MB Derma』のじんましん特集では、院長が責任編集を担当し、院長・副院長がそれぞれ章を執筆しました。ほかにも、研究成果をもとに執筆に携わった書籍があります。
               </p>
-              <a href="https://hiragun-clinic.com/clinic-overview/">関わった書籍を見る（現行サイト）</a>
             </section>
           </>
         )}
@@ -141,6 +143,20 @@ const description = "ひらぐん皮ふ科・アレルギー科の診療方針�
     </div>
   </article>
 </Base>
+
+<script define:vars={{ academicActivityId }}>
+  // The sticky header and the portrait can change the layout after the initial fragment scroll.
+  window.addEventListener("load", () => {
+    if (window.location.hash !== `#${academicActivityId}`) return;
+    const heading = document.getElementById(academicActivityId);
+    const header = document.querySelector(".site-header");
+    if (!heading) return;
+    const top = heading.getBoundingClientRect().top;
+    if (top < (header?.getBoundingClientRect().bottom ?? 0) || top >= window.innerHeight) {
+      heading.scrollIntoView({ block: "start", behavior: "instant" });
+    }
+  }, { once: true });
+</script>
 
 <style>
   .clinic-about {
