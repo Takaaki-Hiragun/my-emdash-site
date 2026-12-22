@@ -27,6 +27,11 @@ export default defineConfig({
                 format: "native",
                 entrypoint: fileURLToPath(new URL("./src/plugins/prices/plugin.ts", import.meta.url)),
                 adminEntry: "@clinic-prices/admin",
+            }, {
+                id: "clinic-schedule-titles",
+                version: "0.1.0",
+                format: "native",
+                entrypoint: fileURLToPath(new URL("./src/plugins/schedule-changes/plugin.ts", import.meta.url)),
             }],
 		}),
 	],

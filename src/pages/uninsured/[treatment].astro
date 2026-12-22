@@ -1,4 +1,5 @@
 ---
+import { rewriteClinicContentLinks } from "../../utils/clinic-pages";
 import { getEmDashEntry, getSeoMeta, getSiteSettings } from "emdash";
 import { PortableText } from "emdash/ui";
 import Base from "../../layouts/Base.astro";
@@ -27,7 +28,7 @@ if (isPreviewRequest) {
 const page = isPreviewRequest || entry?.data.status === "published" ? entry : null;
 const title = page?.data.title ?? treatments[treatment].title;
 const seo = page && getSeoMeta(page, {
-  siteTitle: resolveBlogSiteIdentity(await getSiteSettings()).siteTitle,
+  siteTitle: resolveBlogSiteIdentity(await getSiteSettings(), Astro.url.hostname).siteTitle,
   siteUrl: "https://hiragun-clinic.com",
   path: treatmentPath(treatment),
 });
@@ -48,7 +49,7 @@ const seo = page && getSeoMeta(page, {
       <h1 {...page?.edit.title}>{title}</h1>
       {page && (
         <div class="prose treatment-body" {...page.edit.content}>
-          <PortableText value={page.data.content ?? []} />
+          <PortableText value={await rewriteClinicContentLinks(Astro, page.data.content ?? [])} />
         </div>
       )}
       <UninsuredPrices treatment={treatment} />

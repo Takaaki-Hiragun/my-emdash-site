@@ -1,5 +1,5 @@
 ---
-import { getMenuWithCacheHint, getSiteSettingsWithCacheHint } from "emdash";
+import { getRequestContext, getMenuWithCacheHint, getSiteSettingsWithCacheHint } from "emdash";
 import {
 	EmDashHead,
 	EmDashBodyStart,
@@ -8,7 +8,7 @@ import {
 import { createPublicPageContext } from "emdash/page";
 import HeaderSearch from "../components/HeaderSearch.astro";
 import { Font } from "astro:assets";
-import { clinicPages, getPublishedClinicPage, siteNavigationHref } from "../utils/clinic-pages";
+import { clinicOrigin, clinicPages, getPublishedClinicPage, siteNavigationHref } from "../utils/clinic-pages";
 import { getSiteLocale } from "../utils/locale";
 import { resolveBlogSiteIdentity } from "../utils/site-identity";
 import "../styles/tokens.css";
@@ -56,7 +56,7 @@ const facilityStandardsPath = clinicPages["facility-standards"].path;
 const showFacilityStandards = facilityStandards.entry?.data.status === "published" && !facilityStandards.isPreview;
 
 const { siteTitle, siteLogo } = resolveBlogSiteIdentity(
-	settingsResult.data,
+	settingsResult.data, Astro.url.hostname,
 );
 const titleIncludesSiteName =
 	title === siteTitle ||
@@ -80,7 +80,7 @@ const pageCtx = createPublicPageContext({
 	title: fullTitle,
 	pageTitle: pageTitle ?? title,
 	description,
-	canonical,
+	canonical: canonical ?? new URL(Astro.url.pathname.replace(/\/?$/, "/"), clinicOrigin).href,
 	image,
 	content,
 	seo: { ogImage: image, robots },
@@ -90,6 +90,8 @@ const pageCtx = createPublicPageContext({
 
 // Check if user is logged in (for showing admin link)
 const isLoggedIn = !!Astro.locals.user;
+const { preview, editMode } = getRequestContext() ?? {};
+const protectImages = !preview && !editMode;
 
 const TRAILING_SLASH = /\/$/;
 const currentPath = Astro.url.pathname.replace(TRAILING_SLASH, "") || "/";
@@ -291,11 +293,21 @@ const year = new Date().getFullYear();
 			})();
 		</script>
 
-		<main id="main" tabindex="-1">
+		<main id="main" tabindex="-1" data-protect-images={protectImages ? "" : undefined}>
 			<slot />
 		</main>
 
-		<footer class="site-footer band">
+		<script>
+			for (const type of ["contextmenu", "dragstart"]) {
+				document.addEventListener(type, (event) => {
+					const image = event.target;
+					if (image instanceof HTMLImageElement && image.closest("[data-protect-images]") &&
+						!image.closest("a, button, [role=link], [role=button]")) event.preventDefault();
+				});
+			}
+		</script>
+
+		<footer class="site-footer band" data-protect-images={protectImages ? "" : undefined}>
 			<div class="frame site-footer__grid">
 				<div class="site-footer__brand">
 					<a href="/" class="brand">
@@ -360,7 +372,7 @@ const year = new Date().getFullYear();
 			<div class="band site-footer__bottom">
 				<div class="frame site-footer__bottom-inner">
 					<p class="site-footer__meta">
-						{`© ${year} ${clinicName}`}
+						{`© ${year} ${clinicName}`}<br />当サイトの文章・画像の無断転載を禁じます。
 					</p>
 					<div class="theme-switcher" role="group" aria-label="表示テーマ">
 						<button
@@ -678,7 +690,7 @@ const year = new Date().getFullYear();
 
 				.skip-link {
 					position: fixed;
-					top: var(--spacing-2);
+					top: max(var(--spacing-2), env(safe-area-inset-top));
 					inset-inline-start: var(--spacing-2);
 					z-index: 200;
 					padding: var(--spacing-2) var(--spacing-4);
@@ -688,12 +700,18 @@ const year = new Date().getFullYear();
 					font-size: var(--font-size-sm);
 					font-weight: 500;
 					text-decoration: none;
-					translate: 0 calc(-100% - var(--spacing-4));
-					transition: translate var(--transition-fast);
+					clip-path: inset(50%);
+					pointer-events: none;
 				}
 
 				.skip-link:focus-visible {
-					translate: 0 0;
+					clip-path: none;
+					pointer-events: auto;
+				}
+
+				[data-protect-images] img:not(:is(a, button, [role=link], [role=button]) img) {
+					-webkit-touch-callout: none;
+					-webkit-user-drag: none;
 				}
 
 				/* Content frame: aligned with the rails */

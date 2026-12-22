@@ -70,7 +70,7 @@ if (!page) {
 }
 const content = await rewriteClinicContentLinks(Astro, page.data.content ?? []);
 if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
-const { siteTitle } = resolveBlogSiteIdentity(await getSiteSettings());
+const { siteTitle } = resolveBlogSiteIdentity(await getSiteSettings(), Astro.url.hostname);
 const seo = getSeoMeta(page, {
 	siteTitle,
 	siteUrl: Astro.url.origin,

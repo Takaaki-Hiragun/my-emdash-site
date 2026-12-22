@@ -1,14 +1,16 @@
 ---
-import { getSeoMeta, getSiteSettings } from "emdash";
+import { getRequestContext, getSeoMeta, getSiteSettings, type PortableTextBlock } from "emdash";
 import { PortableText } from "emdash/ui";
 import Base from "../layouts/Base.astro";
 import {
 	clinicOrigin,
 	clinicPages,
 	rewriteClinicContentLinks,
+	resolveClinicLinks,
 	type ClinicPageResult,
 } from "../utils/clinic-pages";
 import { resolveBlogSiteIdentity } from "../utils/site-identity";
+import { calendarAnchor, generalBookingHref, generalBookingLabel } from "../utils/clinic-booking";
 import PageArticle from "./PageArticle.astro";
 
 type Props = ClinicPageResult;
@@ -16,34 +18,87 @@ const { entry, slug, isPreview } = Astro.props;
 const isPatientGuide = slug === "for-patients";
 const isInsurance = slug === "insurance";
 const compactImages = isPatientGuide || slug === "uninsured";
-const { siteTitle } = resolveBlogSiteIdentity(await getSiteSettings());
+const { siteTitle } = resolveBlogSiteIdentity(await getSiteSettings(), Astro.url.hostname);
 const seo = getSeoMeta(entry, { siteTitle, siteUrl: clinicOrigin, path: clinicPages[slug].path });
-const content = await rewriteClinicContentLinks(Astro, entry.data.content ?? [], {
-	includeDraftLinks: isPreview && !isInsurance,
-	fromMigratedPage: !compactImages && !isInsurance,
-});
+const sourceContent: PortableTextBlock[] = entry.data.content ?? [];
+const biologicLinks = isInsurance
+	? await resolveClinicLinks(Astro, ["/skin-diseases/dupilumab/", "/skin-diseases/omalizumab/", "/skin-diseases/sadbe/", "/skin-diseases/shingrix/"])
+	: null;
+const relatedTreatments = [
+	{ label: "円形脱毛症の局所免疫療法（自由診療）", path: "/skin-diseases/sadbe/" },
+	{ label: "帯状疱疹ワクチンの接種案内", path: "/skin-diseases/shingrix/" },
+].filter(({ path }) => biologicLinks?.(path) === path);
+const linkedContent = await rewriteClinicContentLinks(Astro, sourceContent);
 
-const bookingLabel = "Web予約はこちら";
+const content = linkedContent.flatMap((block, index) => {
+	if (slug === "uninsured" && Array.isArray(block.markDefs) && Array.isArray(block.children)) {
+		const marks = sourceContent[index]?.markDefs;
+		const obsolete = Array.isArray(marks) && marks.find((mark) => typeof mark.href === "string" &&
+			/^https:\/\/(?:www\.)?hiragun-clinic\.com\/2025\/03\/12\/melasma\/$/.test(mark.href));
+		if (obsolete) return [{
+			...block,
+			children: block.children.map((child) => ({ ...child, marks: child.marks?.filter((key: string) => key !== obsolete._key) })),
+			markDefs: block.markDefs.filter((mark) => mark._key !== obsolete._key),
+		}];
+	}
+	if (biologicLinks && Array.isArray(block.children) && Array.isArray(block.markDefs)) {
+		const obsolete = block.markDefs.find((mark) => mark.href === "/insurance/#biologic-treatments");
+		const details = [
+			{ label: "アトピー性皮膚炎のデュピルマブ", path: "/skin-diseases/dupilumab/" },
+			{ label: "慢性じんましんのオマリズマブ", path: "/skin-diseases/omalizumab/" },
+		].filter(({ path }) => biologicLinks(path) === path);
+		if (obsolete && details.length === 2) {
+			return [{
+				...block,
+				children: block.children.flatMap((child) => child.marks?.includes(obsolete._key)
+					? details.flatMap(({ label }, i) => [
+						...(i ? [{ _type: "span", _key: "biologic-separator", text: "・", marks: [] }] : []),
+						{ ...child, _key: `biologic-${i}`, text: label, marks: [`biologic-${i}`] },
+					])
+					: [child]),
+				markDefs: [...block.markDefs.filter((mark) => mark !== obsolete),
+					...details.map(({ path }, i) => ({ _key: `biologic-${i}`, _type: "link", href: path }))],
+			}];
+		}
+		if (obsolete) return [sourceContent[index]];
+	}
+	if (slug === "equipment" && !getRequestContext()?.editMode && block._type === "gallery" && Array.isArray(block.images)) {
+		if (linkedContent[index - 1]?._type === "gallery") return [];
+		const images = [...block.images];
+		for (let next = index + 1; linkedContent[next]?._type === "gallery"; next++) {
+			const gallery = linkedContent[next];
+			if (Array.isArray(gallery.images)) images.push(...gallery.images);
+		}
+		return [{ ...block, images }];
+	}
+	if (isPatientGuide && Array.isArray(block.children)) {
+		const calendarLink = block.children.find((child) => child.text === "トップページの診療カレンダー");
+		return [{
+			...block,
+			children: block.children.map((child) => typeof child.text === "string" ? {
+				...child,
+				text: child.text
+					.replace("一般診療はWebで時間を予約", "一般診察はWebで時間を予約")
+					.replace("一般診療の時間予約", "一般診察の時間予約"),
+			} : child),
+			markDefs: Array.isArray(block.markDefs) ? block.markDefs.map((mark) =>
+				mark._type === "link" && calendarLink?.marks?.includes(mark._key)
+					? { ...mark, href: `/#${calendarAnchor}` }
+					: mark,
+			) : block.markDefs,
+		}];
+	}
+	return [block];
+});
+const biologicHeading = isInsurance ? content.findIndex((block) =>
+	block._type === "block" && block.style === "h2" &&
+	Array.isArray(block.children) && block.children.some((child) => child.text === "生物学的製剤などによる治療"),
+) : -1;
 const nextSectionIndex = isPatientGuide
 	? content.findIndex((block, index) => index > 0 && block._type === "block" && block.style === "h2")
 	: -1;
 const introEnd = nextSectionIndex === -1 ? content.length : nextSectionIndex;
-
-// Use the existing EmDash link so both booking links can be updated together.
-const bookingHref = isPatientGuide
-	? content.flatMap((block) => {
-		if (block._type !== "block" || !Array.isArray(block.children) || !Array.isArray(block.markDefs)) {
-			return [];
-		}
-		const linkText = block.children.find((child) => child.text === bookingLabel);
-		return block.markDefs.filter((mark) =>
-			mark._type === "link" &&
-			Array.isArray(linkText?.marks) &&
-			linkText.marks.includes(mark._key) &&
-			typeof mark.href === "string" && /^https:\/\//i.test(mark.href),
-		);
-	})[0]?.href ?? "https://hiragun-clinic.mdja.jp"
-	: undefined;
+const bookingHref = isPatientGuide ? generalBookingHref(content) : undefined;
 ---
 
 <Base
@@ -60,11 +115,24 @@ const bookingHref = isPatientGuide
 		{bookingHref ? (
 			<>
 				<PortableText value={content.slice(0, introEnd)} />
-				<a class="btn page__booking-link" href={bookingHref} rel="noreferrer">{bookingLabel}</a>
+				<a class="btn page__booking-link" href={bookingHref} rel="noreferrer">{generalBookingLabel}</a>
 				<PortableText value={content.slice(introEnd)} />
+			</>
+		) : biologicHeading >= 0 ? (
+			<>
+				<PortableText value={content.slice(0, biologicHeading)} />
+				<div id="biologic-treatments"><PortableText value={content.slice(biologicHeading)} /></div>
 			</>
 		) : (
 			<PortableText value={content} />
+		)}
+		{relatedTreatments.length > 0 && (
+			<section aria-labelledby="related-treatments">
+				<h2 id="related-treatments">関連する診療のご案内</h2>
+				<ul>
+					{relatedTreatments.map(({ path, label }) => <li><a href={path}>{label}</a></li>)}
+				</ul>
+			</section>
 		)}
 	</PageArticle>
 </Base>

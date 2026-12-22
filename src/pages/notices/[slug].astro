@@ -1,4 +1,5 @@
 ---
+import { rewriteClinicContentLinks } from "../../utils/clinic-pages";
 import {
   getEmDashEntry,
   getSeoMeta,
@@ -42,10 +43,10 @@ if (previewRequested) {
 if (Astro.cache?.enabled) Astro.cache.set(previewRequested ? false : cacheHint);
 
 const { siteTitle } =
-  resolveBlogSiteIdentity(await getSiteSettings());
+  resolveBlogSiteIdentity(await getSiteSettings(), Astro.url.hostname);
 
 const path = noticePath(noticeSlug);
-const body: PortableTextBlock[] = Array.isArray(notice.data.body) ? notice.data.body : [];
+const body: PortableTextBlock[] = Array.isArray(notice.data.body) ? await rewriteClinicContentLinks(Astro, notice.data.body) : [];
 const date = noticeDate(notice.data.publishedAt);
 const bodyText = body
   .flatMap((block) => block._type === "block" && Array.isArray(block.children)

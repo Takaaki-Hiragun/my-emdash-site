@@ -1,4 +1,5 @@
 ---
+import { rewriteClinicContentLinks } from "../../utils/clinic-pages";
 import {
   getSeoMeta,
   getSiteSettings,
@@ -21,9 +22,10 @@ const result = await loadDiseasePage(Astro, slug);
 if (result instanceof Response) return result;
 const { page, isPreview } = result;
 const path = diseasePath(slug);
+const body = await rewriteClinicContentLinks(Astro, page.data.content ?? []);
 
 const { siteTitle } = resolveBlogSiteIdentity(
-  await getSiteSettings()
+  await getSiteSettings(), Astro.url.hostname
 );
 
 const seo = getSeoMeta(page, {
@@ -64,7 +66,7 @@ const seo = getSeoMeta(page, {
         class="prose disease__body"
         {...page.edit.content}
       >
-        <PortableText value={page.data.content ?? []} />
+        <PortableText value={body} />
       </div>
 
     </div>

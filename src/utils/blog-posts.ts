@@ -40,3 +40,8 @@ export function bodyWithoutFeaturedImage(content: PortableTextBlock[], featuredI
 		return [block];
 	});
 }
+
+
+export function blogCategoryLabel(term: { slug: string; label: string }) {
+	return term.label === "お知らせ" ? "ブログ：お知らせ" : term.label;
+}

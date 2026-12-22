@@ -1,6 +1,9 @@
 
 ---
 
+import { calendarAnchor } from "../utils/clinic-booking";
+import { scheduleDateKey, showNewYearSchedule } from "../utils/schedule-changes";
+
 interface Props {
   scheduleChanges?: Array<{
     data: Record<string, unknown>;
@@ -8,27 +11,6 @@ interface Props {
 }
 
 const { scheduleChanges = [] } = Astro.props;
-
-const getDateKey = (value: unknown): string | null => {
-  if (typeof value !== "string" && !(value instanceof Date)) {
-    return null;
-  }
-
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Tokyo",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(date);
-
-  const get = (type: string) =>
-    parts.find((part) => part.type === type)?.value;
-
-  return `${get("year")}-${get("month")}-${get("day")}`;
-};
 
 type CalendarChange = {
   target: string;
@@ -40,7 +22,7 @@ const changesByDate = new Map<string, CalendarChange[]>();
 
 for (const entry of scheduleChanges) {
   const data = entry.data;
-  const dateKey = getDateKey(data.change_date);
+  const dateKey = scheduleDateKey(data.change_date);
 
   if (!dateKey) continue;
 
@@ -135,11 +117,12 @@ const getHolidayName = (year: number, month: number, day: number) => {
   return (japaneseHolidays as Record<string, string>)[key] ?? null;
 };
 
+const now = new Date();
 const dateParts = new Intl.DateTimeFormat("ja-JP", {
   timeZone: "Asia/Tokyo",
   year: "numeric",
   month: "numeric",
-}).formatToParts(new Date());
+}).formatToParts(now);
 
 const currentYear = Number(
   dateParts.find((p) => p.type === "year")?.value
@@ -183,13 +166,14 @@ const nextCalendarCells = Array.from(
 
 ---
 
-<section class="clinic-calendar">
-  <h2>診療時間・担当医</h2>
+<section class="clinic-calendar" aria-labelledby="clinic-hours">
+  <h2 id="clinic-hours">診療時間・担当医</h2>
   <p>通常の診療担当</p>
 
 <p class="regular-clinic-hours">
   <strong>通常の診療時間</strong>：
   午前 9:00〜12:30 ／ 午後 15:00〜17:30
+  <br />副院長の診療は午前9:30からです。
 </p>
 
   <div class="table-scroll">
@@ -231,7 +215,17 @@ const nextCalendarCells = Array.from(
   </p>
 
   
-  <div class="monthly-calendar">
+  <div id={calendarAnchor} class="monthly-calendar" tabindex="-1">
+    {showNewYearSchedule(now) && (
+        <aside class="holiday-schedule" aria-labelledby="holiday-schedule-heading">
+          <h3 id="holiday-schedule-heading">年末年始の診療予定</h3>
+          <ul>
+            <li>年内の診療は12月28日（月）まで</li>
+            <li>12月29日（火）〜1月4日（月）は休診</li>
+            <li>1月5日（火）から診療再開</li>
+          </ul>
+        </aside>
+    )}
     <div class="monthly-calendar-switch">
       <button type="button" data-month="current" aria-pressed="true">
         今月（{currentMonth}月）
@@ -419,6 +413,21 @@ const nextCalendarCells = Array.from(
     margin-bottom: 16px;
   }
 
+  @media (max-width: 720px) {
+    .clinic-calendar { padding-block: 1.25rem 2rem; }
+    .clinic-calendar h2 { font-size: 1.125rem; }
+    .monthly-calendar h3 { font-size: 1rem; }
+  }
+
+  .holiday-schedule {
+    margin-block-end: 1rem;
+    border-inline-start: 3px solid var(--color-brand);
+    background: var(--color-surface);
+    padding: 0.75rem 1rem;
+  }
+
+  .holiday-schedule ul { padding-inline-start: 1.25rem; margin-block-end: 0; }
+
   .table-scroll {
     overflow-x: auto;
     margin-top: 20px;
@@ -432,32 +441,33 @@ const nextCalendarCells = Array.from(
   }
 
   th, td {
-    border: 1px solid #ddd;
+    border: 1px solid var(--color-border);
     padding: 14px 8px;
     font-size: 0.9rem;
   }
 
   thead th {
-    background: #f3f5f1;
+    background: var(--color-fill);
   }
 
   tbody th {
-    background: #f8f8f8;
+    background: var(--color-surface);
   }
 
   .note {
     margin-top: 16px;
-    color: #666;
+    color: var(--color-text-secondary);
     font-size: 0.85rem;
   }
 
   /* 月間診療カレンダー */
   .monthly-calendar {
-    margin-top: 40px;
+    scroll-margin-top: calc(var(--header-height, 5rem) + 1rem);
+    margin-top: 32px;
   }
 
   .monthly-calendar h3 {
-    font-size: 1.4rem;
+    font-size: clamp(1rem, 2vw, 1.4rem);
     margin-bottom: 20px;
   }
 
@@ -471,19 +481,19 @@ const nextCalendarCells = Array.from(
     text-align: center;
     font-weight: bold;
     padding: 10px 0;
-    background: #f3f5f1;
+    background: var(--color-fill);
   }
 
   .monthly-calendar-day {
     min-height: 70px;
     padding: 10px;
-    border: 1px solid #ddd;
+    border: 1px solid var(--color-border);
     border-radius: 4px;
     font-size: 0.95rem;
   }
 
   .monthly-calendar-day:empty {
-    background: #f8f8f8;
+    background: var(--color-surface);
   }
 
   @media (max-width: 600px) {
@@ -615,7 +625,7 @@ const nextCalendarCells = Array.from(
   /* 日曜日・祝日は日付を赤色に */
   .monthly-calendar-day:nth-child(7n + 1),
   .monthly-calendar-day:has(.calendar-closed) {
-    color: #a33d3d;
+    color: light-dark(#a33d3d, #ff9a96);
   }
 
   /* 診療予定の変更がある日は青い印 */

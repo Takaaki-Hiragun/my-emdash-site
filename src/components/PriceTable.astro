@@ -19,7 +19,13 @@ const groups = groupPriceRows(rows, id);
             <tr data-price-id={row.id}>
               <th class="price-item" scope="row">{row.label}{row.annotation && <span class="annotation">{row.annotation}</span>}</th>
               <td class="price-amount">
-                {row.amount !== undefined && row.repeatAmount !== undefined ? (
+                {row.treatment === "photofacial" && row.label === "全顔" &&
+                  row.amount !== undefined && row.repeatAmount !== undefined ? (
+                  <span class="ipl-price">
+                    <span>1〜5回目 <strong class="price-yen">{formatPriceDisplay(String(row.amount))}円</strong></span>
+                    <span>6回目以降 <strong class="price-yen">{formatPriceDisplay(String(row.repeatAmount))}円</strong></span>
+                  </span>
+                ) : row.amount !== undefined && row.repeatAmount !== undefined ? (
                   <>
                     <span class="price-desktop">{formatPriceDisplay(row.display)}</span>
                     <span class="price-mobile">
@@ -51,6 +57,9 @@ const groups = groupPriceRows(rows, id);
   .price-group th { background: var(--color-fill); font-weight: 700; }
   .price-note { color: var(--color-text-secondary); }
   .annotation { display: block; font-size: 0.875em; margin-block-start: 0.25em; }
+  .ipl-price, .ipl-price > span { display: block; }
+  .ipl-price > span + span { margin-block-start: 0.25rem; }
+  .ipl-price strong { font-weight: inherit; white-space: nowrap; }
   .price-mobile { display: none; }
   @media (max-width: 480px) {
     .amount-column { width: 36%; }

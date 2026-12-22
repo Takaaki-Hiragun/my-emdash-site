@@ -1,3 +1,5 @@
+import { clinicOrigin } from "../utils/clinic-pages";
+import { readPublished } from "../utils/content-preview";
 import { blogPostPath } from "../utils/blog-posts";
 import type { APIRoute } from "astro";
 import { getEmDashCollection, getSiteSettings } from "emdash";
@@ -5,14 +7,15 @@ import { getEmDashCollection, getSiteSettings } from "emdash";
 import { getSiteLocale } from "../utils/locale";
 import { resolveBlogSiteIdentity } from "../utils/site-identity";
 
-export const GET: APIRoute = async ({ site, url }) => {
-	const siteUrl = site ?? new URL(url.origin);
-	const { siteTitle, siteTagline } = resolveBlogSiteIdentity(await getSiteSettings());
+export const GET: APIRoute = async ({ url }) => {
+	const siteUrl = new URL(clinicOrigin);
+	const { siteTitle, siteTagline } = resolveBlogSiteIdentity(await getSiteSettings(), url.hostname);
 
-	const { entries: posts } = await getEmDashCollection("posts", {
+	const { entries: posts } = await readPublished(() => getEmDashCollection("posts", {
+		status: "published",
 		orderBy: { published_at: "desc" },
 		limit: 20,
-	});
+	}));
 
 	const items = posts
 		.map((post) => {

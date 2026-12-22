@@ -1,4 +1,6 @@
 ---
+import { rewriteClinicContentLinks } from "../../utils/clinic-pages";
+import { blogCategoryLabel } from "../../utils/blog-posts";
 import {
 	getEmDashCollection,
 	getTermsForEntries,
@@ -22,7 +24,7 @@ if (!slug) return previewNotFound();
 const result = await loadBlogPost(Astro, slug);
 if (result instanceof Response) return result;
 const { post, isPreview } = result;
-const body = bodyWithoutFeaturedImage(post.data.content ?? [], post.data.featured_image?.id);
+const body = await rewriteClinicContentLinks(Astro, bodyWithoutFeaturedImage(post.data.content ?? [], post.data.featured_image?.id));
 const canonicalPath = blogPostPath(post.data.slug ?? slug);
 
 // Get featured image URL for OG fallback
@@ -47,7 +49,7 @@ function getImageUrl(img: unknown): string | undefined {
 	return undefined;
 }
 const featuredImageUrl = getImageUrl(post.data.featured_image);
-const { siteTitle } = resolveBlogSiteIdentity(await getSiteSettings());
+const { siteTitle } = resolveBlogSiteIdentity(await getSiteSettings(), Astro.url.hostname);
 
 // Generate SEO meta from content
 const seo = getSeoMeta(post, {
@@ -151,7 +153,7 @@ const hasHeadings = (post.data.content ?? []).some(
 						{categories.length > 0 && (
 							<ul class="chips post-header__tags" aria-label="カテゴリー">
 								{categories.map((category) => (
-									<li><a class="chip" href={`/category/${category.slug}`}>{category.label}</a></li>
+									<li><a class="chip" href={`/category/${category.slug}`}>{blogCategoryLabel(category)}</a></li>
 								))}
 							</ul>
 						)}

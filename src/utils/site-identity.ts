@@ -12,13 +12,15 @@ export interface BlogSiteIdentitySettings {
 	favicon?: MediaReference;
 }
 
-const DEFAULT_SITE_TITLE = "My Blog";
-const DEFAULT_SITE_TAGLINE = "Thoughts, stories, and ideas.";
+const DEFAULT_SITE_TITLE = "ひらぐん皮ふ科・アレルギー科";
 
-export function resolveBlogSiteIdentity(settings?: BlogSiteIdentitySettings) {
+export function resolveBlogSiteIdentity(settings?: BlogSiteIdentitySettings, hostname?: string) {
+	const staging = hostname?.toLowerCase().endsWith(".workers.dev");
+	const title = settings?.title ?? DEFAULT_SITE_TITLE;
+	const tagline = settings?.tagline ?? "";
 	return {
-		siteTitle: settings?.title ?? DEFAULT_SITE_TITLE,
-		siteTagline: settings?.tagline ?? DEFAULT_SITE_TAGLINE,
+		siteTitle: staging ? title : title.replace(/\s*[（(]テスト[）)]\s*$/, "") || DEFAULT_SITE_TITLE,
+		siteTagline: !staging && tagline.trim() === "EmDash移行検証用サイト" ? "" : tagline,
 		siteLogo: settings?.logo?.url ? settings.logo : null,
 	};
 }

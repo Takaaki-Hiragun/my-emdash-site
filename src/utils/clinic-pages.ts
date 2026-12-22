@@ -1,3 +1,6 @@
+import { legacyContentDestination } from "../legacy-redirects";
+import { isDiseaseSlug } from "./disease-pages";
+import { isTreatment } from "../plugins/prices/treatments";
 import type { APIContext } from "astro";
 import {
 	getEmDashCollection,
@@ -154,71 +157,82 @@ export function siteNavigationHref(href: string) {
 	return (target ?? path) + url.search + url.hash;
 }
 
-function clinicLinkTarget(url: URL) {
+type ContentCollection = "pages" | "posts" | "notices";
+
+function linkCandidate(url: URL) {
 	const original = url.pathname.replace(/\/?$/, "/");
-	const path = publishedPageAliases.get(original) ?? original;
-	return clinicSlugs.find((slug) => clinicPages[slug].legacyPath === path || clinicPages[slug].path === path);
+	// These anchors lead straight to the corresponding information on the merged pages.
+	const merged = original === "/clinic-overview/bio/" ? "/insurance/#biologic-treatments" : undefined;
+	const path = publishedPageAliases.get(original) ?? legacyContentDestination(url) ?? original;
+	const [section, id] = path.split("/").filter(Boolean);
+	let slug: string;
+	try {
+		slug = decodeURIComponent(id ?? "");
+	} catch {
+		return null;
+	}
+	const publicPath = publicRoutes.get(path);
+	if (publicPath) return { path: publicPath };
+	const clinicSlug = clinicSlugs.find((slug) => clinicPages[slug].path === path || clinicPages[slug].legacyPath === path);
+	if (clinicSlug) return {
+		collection: "pages" as const,
+		slug: clinicSlug,
+		path: merged ?? clinicPages[clinicSlug].path,
+	};
+	if ((section === "skin-diseases" && isDiseaseSlug(slug)) || (section === "uninsured" && isTreatment(slug))) {
+		return { collection: "pages" as const, slug, path };
+	}
+	if (slug && (section === "staffblog" || section === "notices") && path === `/${section}/${id}/`) {
+		return { collection: (section === "staffblog" ? "posts" : "notices") as ContentCollection, slug, path };
+	}
+	return null;
 }
 
-export async function resolveClinicLinks(
-	Astro: APIContext,
-	hrefs: string[],
-	{ includeDraftLinks = false, fromMigratedPage = false } = {},
-) {
-	const urls = new Map<string, URL>();
-	const targets = new Set<ClinicPageSlug>();
-	for (const href of hrefs) {
+export async function resolveClinicLinks(Astro: APIContext, hrefs: string[]) {
+	const candidates = [...new Set(hrefs)].flatMap((href) => {
 		const url = localClinicUrl(href);
-		if (!url) continue;
-		urls.set(href, url);
-		const slug = clinicLinkTarget(url);
-		if (slug) targets.add(slug);
-	}
+		const candidate = url && !url.searchParams.has("_preview") && linkCandidate(url);
+		return url && candidate ? [{ href, url, ...candidate }] : [];
+	});
 
 	const published = new Set<string>();
-	if (targets.size && !includeDraftLinks) {
-		const result = await publicQuery(() => getEmDashCollection("pages", {
+	const collections: ContentCollection[] = ["pages", "posts", "notices"];
+	await Promise.all(collections.map(async (collection) => {
+		const slugs = [...new Set(candidates.flatMap((candidate) => candidate.collection === collection ? [candidate.slug] : []))];
+		if (!slugs.length) return;
+		const result = await publicQuery(() => getEmDashCollection(collection, {
 			locale: Astro.currentLocale,
 			status: "published",
-			where: { slug: [...targets] },
-			limit: targets.size,
+			where: { slug: slugs },
+			limit: slugs.length,
 		}));
-		if (Astro.cache?.enabled) Astro.cache.set(result.cacheHint);
-		for (const entry of result.entries) {
-			if (entry.data.slug) published.add(entry.data.slug);
+		if (Astro.cache?.enabled) Astro.cache.set(result.error ? false : result.cacheHint);
+		for (const { data } of result.entries) {
+			if (data.status === "published" && data.slug) published.add(`${collection}:${data.slug}`);
 		}
-	}
+	}));
 
-	return (href: string) => {
-		const url = urls.get(href);
-		if (!url) return href;
-		const publicPath = publicRoutes.get(url.pathname.replace(/\/?$/, "/"));
-		if (publicPath) return publicPath + url.search + url.hash;
-		const slug = clinicLinkTarget(url);
-		if (slug) {
-			const { path, legacyPath } = clinicPages[slug];
-			const destination = includeDraftLinks || published.has(slug) ? path : clinicOrigin + legacyPath;
-			return destination + url.search + url.hash;
+	const resolved = new Map(candidates.map(({ href, url, path, collection, slug }) => {
+		if (collection && !published.has(`${collection}:${slug}`)) {
+			// The legacy host still serves the original content during migration.
+			return [href, href.startsWith("/") ? clinicOrigin + href : href];
 		}
-		if (!fromMigratedPage) return href;
-
-		// The current disease templates are preview-only; retain the live WP destination.
-		if (url.pathname.startsWith("/skin-diseases/")) return clinicOrigin + url.pathname + url.search + url.hash;
-		return href;
-	};
+		const [pathname, anchor] = path.split("#");
+		return [href, pathname + url.search + (anchor ? `#${anchor}` : url.hash)];
+	}));
+	return (href: string) => resolved.get(href) ?? href;
 }
 
 export async function rewriteClinicContentLinks(
 	Astro: APIContext,
 	content: PortableTextBlock[],
-	options?: { includeDraftLinks?: boolean; fromMigratedPage?: boolean },
 ): Promise<PortableTextBlock[]> {
 	const hrefs = content.flatMap((block) =>
 		Array.isArray(block.markDefs) ? block.markDefs.flatMap((mark) =>
 			mark._type === "link" && typeof mark.href === "string" ? [mark.href] : [],
 		) : [],
 	);
-	const resolve = await resolveClinicLinks(Astro, hrefs, options);
+	const resolve = await resolveClinicLinks(Astro, hrefs);
 	return content.map((block) => {
 		if (!Array.isArray(block.markDefs)) return block;
 		return {

@@ -89,6 +89,13 @@ export function legacyRedirect(request: Request): Response | undefined {
 	const isLocal = url.hostname === "localhost" || url.hostname === "127.0.0.1";
 	if ((!isClinic && !isLocal) || url.searchParams.has("_preview")) return;
 
+	const target = legacyContentDestination(url);
+	if (!target) return;
+
+	return Response.redirect(new URL(target + url.search, isClinic ? clinicOrigin : url.origin), 301);
+}
+
+export function legacyContentDestination(url: URL) {
 	// Match the encoded Japanese alias without decoding escaped path separators.
 	const pathname = url.pathname.replace(/%[0-9a-f]{2}/gi, (encoded) => encoded.toUpperCase());
 	let source = pathname.replace(/\/+$/, "") + "/";
@@ -98,8 +105,5 @@ export function legacyRedirect(request: Request): Response | undefined {
 		source = rosaceaAlias;
 	}
 
-	const target = redirects.get(source);
-	if (!target) return;
-
-	return Response.redirect(new URL(target + url.search, isClinic ? clinicOrigin : url.origin), 301);
+	return redirects.get(source);
 }
