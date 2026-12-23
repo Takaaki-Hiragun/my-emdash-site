@@ -8,6 +8,7 @@ import {
 import { createPublicPageContext } from "emdash/page";
 import HeaderSearch from "../components/HeaderSearch.astro";
 import { Font } from "astro:assets";
+import { env } from "cloudflare:workers";
 import { clinicOrigin, clinicPages, getPublishedClinicPage, siteNavigationHref } from "../utils/clinic-pages";
 import { getSiteLocale } from "../utils/locale";
 import { resolveBlogSiteIdentity } from "../utils/site-identity";
@@ -92,9 +93,20 @@ const pageCtx = createPublicPageContext({
 const isLoggedIn = !!Astro.locals.user;
 const { preview, editMode } = getRequestContext() ?? {};
 const protectImages = !preview && !editMode;
+const clinicHost = new URL(clinicOrigin).hostname;
+const publicProductionPage = Astro.url.hostname === clinicHost
+	&& !preview && !editMode && !Astro.url.searchParams.has("_preview");
 
 const TRAILING_SLASH = /\/$/;
 const currentPath = Astro.url.pathname.replace(TRAILING_SLASH, "") || "/";
+// Enable only after automatic collection has been disabled on the existing Google tag and stream.
+const analyticsEnabled = (env as { CLINIC_ANALYTICS_ENABLED?: string }).CLINIC_ANALYTICS_ENABLED === "true";
+const measurePageView = analyticsEnabled && publicProductionPage && !isLoggedIn
+	&& Astro.response.status === 200 && !Astro.url.search
+	&& currentPath !== "/search" && !currentPath.startsWith("/_emdash");
+const googleTagId = "GT-PZM4C2M";
+const gaMeasurementId = "G-QLCTH64QB7";
+const pageLocation = clinicOrigin + Astro.url.pathname;
 
 /** "page" for the current page, "true" for its parent section (e.g. Posts on a post). */
 function navCurrent(url: string): "page" | "true" | undefined {
@@ -127,6 +139,40 @@ const year = new Date().getFullYear();
 		<Font cssVariable="--font-mono" />
 		<title>{fullTitle}</title>
 		<EmDashHead page={pageCtx} />
+		{publicProductionPage && currentPath === "/" && (
+			<>
+				<meta name="google-site-verification" content="aPu6MC2mwHdaw8kNvwVdIpBjB5hwAdq6RsukSsn6Cus" />
+				<meta name="msvalidate.01" content="DD8BB09B08BBFFD62256758B58E4C345" />
+			</>
+		)}
+		{measurePageView && (
+			<script is:inline define:vars={{ googleTagId, gaMeasurementId, pageLocation }}>
+				if (!window.location.hash && !window.location.search) {
+					window.dataLayer = window.dataLayer || [];
+					function gtag() {
+						window.dataLayer.push(arguments);
+					}
+					gtag("consent", "default", {
+						ad_storage: "denied",
+						ad_user_data: "denied",
+						ad_personalization: "denied",
+					});
+					gtag("js", new Date());
+					gtag("config", googleTagId, {
+						send_page_view: false,
+						page_location: pageLocation,
+						page_referrer: "",
+					});
+					gtag("event", "page_view", { send_to: gaMeasurementId });
+
+					const loader = document.createElement("script");
+					loader.async = true;
+					loader.referrerPolicy = "no-referrer";
+					loader.src = "https://www.googletagmanager.com/gtag/js?id=" + googleTagId;
+					document.head.append(loader);
+				}
+			</script>
+		)}
 		<link
 			rel="alternate"
 			type="application/rss+xml"
