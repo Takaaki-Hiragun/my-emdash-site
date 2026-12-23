@@ -1,6 +1,6 @@
 import { DOMParser, XMLSerializer, type Document, type Element } from "@xmldom/xmldom";
 import { decodeSlug } from "emdash";
-import { blogPostPath } from "./blog-posts";
+import { blogPath, blogPostPath } from "./blog-posts";
 import { clinicOrigin } from "./clinic-pages";
 import { skinDiseaseIndexPath } from "./disease-pages";
 import { noticePath } from "./notices";
@@ -9,6 +9,7 @@ import { pageContentPath } from "./page-content-path";
 const sitemapNamespace = "http://www.sitemaps.org/schemas/sitemap/0.9";
 const xhtmlNamespace = "http://www.w3.org/1999/xhtml";
 const pagesSitemap = "/sitemap-pages.xml";
+const noticesSitemap = "/sitemap-notices.xml";
 
 function canonicalSitemapUrl(value: string) {
 	const url = new URL(value);
@@ -53,12 +54,13 @@ function updateSitemap(xml: string, pathname: string) {
 		if (href) alternate.setAttribute("href", canonicalSitemapUrl(href));
 	}
 
-	// The disease directory is an Astro route with no CMS record.
-	if (pathname === pagesSitemap && !visited.has(new URL(skinDiseaseIndexPath, clinicOrigin).href)) {
-		appendLocation(document, "url", skinDiseaseIndexPath);
-	}
-	if (pathname === "/sitemap.xml" && !visited.has(new URL(pagesSitemap, clinicOrigin).href)) {
-		appendLocation(document, "sitemap", pagesSitemap);
+	const extraPaths = pathname === pagesSitemap ? ["/", blogPath, skinDiseaseIndexPath]
+		: pathname === "/sitemap.xml" ? [pagesSitemap, noticesSitemap]
+		: [];
+	for (const path of extraPaths) {
+		if (!visited.has(new URL(path, clinicOrigin).href)) {
+			appendLocation(document, pathname === pagesSitemap ? "url" : "sitemap", path);
+		}
 	}
 	return new XMLSerializer().serializeToString(document);
 }

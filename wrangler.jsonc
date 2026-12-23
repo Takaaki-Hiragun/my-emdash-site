@@ -4,6 +4,8 @@
 	"main": "./src/worker.ts",
 	"compatibility_date": "2026-02-24",
 	"compatibility_flags": ["nodejs_compat"],
+	// Run hostname and HTTPS normalization before serving static files, too.
+	"assets": { "run_worker_first": true },
 	"d1_databases": [
 		{
 			"binding": "DB",
