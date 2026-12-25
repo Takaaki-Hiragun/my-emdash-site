@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import cloudflare from "@astrojs/cloudflare";
 import react from "@astrojs/react";
 import { d1, r2 } from "@emdash-cms/cloudflare";
+import { cloudflareEmail } from "@emdash-cms/cloudflare/plugins";
 import { defineConfig, fontProviders } from "astro/config";
 import emdash from "emdash/astro";
 
@@ -32,7 +33,12 @@ export default defineConfig({
                 version: "0.1.0",
                 format: "native",
                 entrypoint: fileURLToPath(new URL("./src/plugins/schedule-changes/plugin.ts", import.meta.url)),
-            }],
+            }, cloudflareEmail({
+                from: {
+                    email: "no-reply@cms-mail.hiragun-clinic.com",
+                    name: "ひらぐん皮ふ科・アレルギー科",
+                },
+            })],
 		}),
 	],
 	fonts: [
