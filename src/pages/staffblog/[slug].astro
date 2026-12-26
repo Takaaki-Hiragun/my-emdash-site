@@ -586,12 +586,14 @@ const hasHeadings = (post.data.content ?? []).some(
 		}
 
 		.post-main {
+			grid-area: 1 / 2;
 			max-width: none;
 		}
 
 		/* A rail taller than the viewport scrolls on its own, so every widget stays reachable */
 		.post-rail {
 			display: grid;
+			grid-area: 1 / 3;
 			grid-template-columns: minmax(0, 1fr);
 			gap: var(--spacing-10);
 			max-width: none;
